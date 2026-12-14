@@ -494,22 +494,23 @@ export function App() {
               </h2>
             </div>
 
-            {/* Three Wooden Montessori Bookshelf Rows (4 Books per Shelf = 12 Books!) */}
-            {[UNITS.slice(0, 4), UNITS.slice(4, 8), UNITS.slice(8, 12)].map((shelfUnits, shelfIdx) => (
+            {/* Four Wooden Montessori Bookshelf Rows */}
+            {[
+              { label: 'Shelf 1 · First Readers (CVC & CCVC)', units: UNITS.slice(0, 4) },
+              { label: 'Shelf 2 · Growing Readers (Digraphs to Bossy R)', units: UNITS.slice(4, 8) },
+              { label: 'Shelf 3 · Science & Nature (RAZ G/H Bridge)', units: UNITS.slice(8, 10) },
+              { label: 'Shelf 4 · Around the World · Culture & Geography', units: UNITS.slice(10, 12) },
+            ].map((shelf, shelfIdx) => (
               <div key={shelfIdx} className="space-y-2.5">
                 <div className="flex items-center justify-between px-1">
                   <span className="text-xs font-display font-bold uppercase tracking-wider text-[#9A8B7C]">
-                    {shelfIdx === 0
-                      ? 'Shelf 1 · First Readers (CVC & CCVC)'
-                      : shelfIdx === 1
-                      ? 'Shelf 2 · Growing Readers (Digraphs to Bossy R)'
-                      : 'Shelf 3 · Science & World Explorers (RAZ G/H Bridge)'}
+                    {shelf.label}
                   </span>
                   <span className="text-xs font-semibold text-[#B0A293]">6 pages each</span>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-                  {shelfUnits.map((unit) => {
+                  {shelf.units.map((unit) => {
                     const doneCount = (progress.completedStages[unit.id] ?? []).length;
                     const hasSticker = progress.stickers.includes(unit.stickerId);
                     const accent = UNIT_ACCENTS[unit.id] ?? { badge: 'bg-[#D97757]', btn: 'bg-[#D97757]' };
