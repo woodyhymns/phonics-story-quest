@@ -123,9 +123,11 @@ describe('Core Phonics Interactive Components (UT)', () => {
     // Tap a CVC token ("fat")
     fireEvent.click(screen.getByRole('button', { name: /fat/i }));
 
-    // Walk all 6 pages
+    // Walk all 6 pages — including rapid double-tap on Next Page (regression for P0 #1 out-of-bounds crash!)
     for (let i = 0; i < 5; i++) {
-      fireEvent.click(screen.getByRole('button', { name: /Next Page/i }));
+      const nextBtn = screen.getByRole('button', { name: /Next Page/i });
+      fireEvent.click(nextBtn);
+      fireEvent.click(nextBtn); // rapid double-tap must be guarded!
       await act(async () => {
         await vi.advanceTimersByTimeAsync(500);
       });
@@ -222,5 +224,20 @@ describe('Core Phonics Interactive Components (UT)', () => {
     });
     fireEvent.click(screen.getByRole('button', { name: /Add/i }));
     expect(screen.getByText(/Hear "duck"/i)).toBeInTheDocument();
+  });
+
+  it('App: preserves tappedWords in localStorage when completing a stage (regression for P0 #2)', () => {
+    localStorage.setItem(
+      'phonics_adventure_progress_v1',
+      JSON.stringify({ completedStages: {}, stickers: [], tappedWords: ['cat', 'hat'] })
+    );
+    render(<App />);
+    // Open Unit 1 and skip Warmup -> completes stage 0
+    fireEvent.click(screen.getByText('The Fat Cat'));
+    fireEvent.click(screen.getByRole('button', { name: /Skip to Blend/i }));
+
+    const saved = JSON.parse(localStorage.getItem('phonics_adventure_progress_v1') || '{}');
+    expect(saved.tappedWords).toEqual(['cat', 'hat']);
+    expect(saved.completedStages[UNITS[0].id]).toContain(0);
   });
 });

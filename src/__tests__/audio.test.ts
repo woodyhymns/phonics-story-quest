@@ -42,6 +42,16 @@ describe('Audio Engine Unit Tests (audio.ts)', () => {
     expect(steps).toEqual([0, 1, 2, 3, 4, -1]);
   });
 
+  it('cleanly aborts playBlendSequence when stopCurrentSpeech() is called mid-sequence', async () => {
+    const steps: number[] = [];
+    const promise = playBlendSequence(['f', 'r', 'o', 'g'], 'frog', (s) => {
+      steps.push(s);
+      if (s === 0) stopCurrentSpeech();
+    });
+    await expect(promise).resolves.toBeUndefined();
+    expect(steps[steps.length - 1]).toBe(-1);
+  });
+
   it('safely invokes all Web Audio SFX and stopCurrentSpeech in headless environments', () => {
     expect(() => playPopSfx()).not.toThrow();
     expect(() => playSuccessSfx()).not.toThrow();

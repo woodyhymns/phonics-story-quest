@@ -30,6 +30,23 @@ export const BlendingTrain: React.FC<Props> = ({ unit, onComplete }) => {
 
   const lastSlidIdxRef = useRef<number>(-1);
   const introPlayedRef = useRef(false);
+  const timersRef = useRef<number[]>([]);
+
+  const scheduleTimer = (fn: () => void, ms: number) => {
+    const id = window.setTimeout(() => {
+      timersRef.current = timersRef.current.filter((t) => t !== id);
+      fn();
+    }, ms);
+    timersRef.current.push(id);
+    return id;
+  };
+
+  const clearTimers = () => {
+    timersRef.current.forEach((id) => window.clearTimeout(id));
+    timersRef.current = [];
+  };
+
+  useEffect(() => clearTimers, []);
 
   const current: PhonicsWord = unit.words[wordIdx];
   const prevWord: PhonicsWord | null = wordIdx > 0 ? unit.words[wordIdx - 1] : null;
@@ -70,7 +87,7 @@ export const BlendingTrain: React.FC<Props> = ({ unit, onComplete }) => {
     setIsBlending(false);
     setHasBlended(true);
     if (wordIdx === 0) {
-      setTimeout(() => {
+      scheduleTimer(() => {
         playPrompt('pick_picture', 'Now pick the matching picture!');
       }, 250);
     }
@@ -93,7 +110,7 @@ export const BlendingTrain: React.FC<Props> = ({ unit, onComplete }) => {
         setActiveLetterIdx(letterCount);
         playWord(current.word);
         setHasBlended(true);
-        setTimeout(() => setActiveLetterIdx(-1), 650);
+        scheduleTimer(() => setActiveLetterIdx(-1), 650);
       }
     }
   };
@@ -102,10 +119,10 @@ export const BlendingTrain: React.FC<Props> = ({ unit, onComplete }) => {
     if (solved || !hasBlended) return;
     if (chosen.word === current.word) {
       playSuccessSfx();
-      setTimeout(() => playWord(current.word), 240);
+      scheduleTimer(() => playWord(current.word), 240);
       setSolved(true);
       setWrongChoice(null);
-      setTimeout(() => {
+      scheduleTimer(() => {
         if (wordIdx + 1 < unit.words.length) {
           setWordIdx((i) => i + 1);
           setHasBlended(false);
@@ -121,7 +138,7 @@ export const BlendingTrain: React.FC<Props> = ({ unit, onComplete }) => {
       playGentleTryAgainSfx();
       setWrongChoice(chosen.word);
       setMisses((m) => m + 1);
-      setTimeout(() => setWrongChoice(null), 450);
+      scheduleTimer(() => setWrongChoice(null), 450);
     }
   };
 
@@ -271,7 +288,10 @@ export const BlendingTrain: React.FC<Props> = ({ unit, onComplete }) => {
 
       <div className="w-full flex justify-end">
         <button
-          onClick={onComplete}
+          onClick={() => {
+            clearTimers();
+            onComplete();
+          }}
           className="text-[#9A8B7C] hover:text-[#3D322A] text-sm font-bold flex items-center gap-1 px-3 py-1 rounded-xl cursor-pointer transition-colors"
         >
           Skip to Sound Boxes <ArrowRight className="w-4 h-4" />

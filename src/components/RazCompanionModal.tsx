@@ -1,4 +1,4 @@
-import React, { useState, useRef, useMemo } from 'react';
+import React, { useState, useRef, useMemo, useEffect, useCallback } from 'react';
 import {
   X,
   Volume2,
@@ -18,6 +18,7 @@ import {
   playPopSfx,
   playSuccessSfx,
   playGentleTryAgainSfx,
+  stopCurrentSpeech,
 } from '../utils/audio';
 
 interface Props {
@@ -30,7 +31,10 @@ const CUSTOM_KEY = 'phonics_raz_custom_words_v1';
 function loadSet(key: string): string[] {
   try {
     const raw = localStorage.getItem(key);
-    if (raw) return JSON.parse(raw);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) return parsed.filter((x): x is string => typeof x === 'string');
+    }
   } catch {
     // ignore
   }
@@ -55,6 +59,29 @@ export const RazCompanionModal: React.FC<Props> = ({ onClose }) => {
   const [quizTarget, setQuizTarget] = useState<string | null>(null);
   const [quizWrong, setQuizWrong] = useState<string | null>(null);
   const [quizScore, setQuizScore] = useState(0);
+  const [quizLocked, setQuizLocked] = useState(false);
+
+  const timersRef = useRef<number[]>([]);
+  const scheduleTimer = useCallback((fn: () => void, ms: number) => {
+    const id = window.setTimeout(() => {
+      timersRef.current = timersRef.current.filter((t) => t !== id);
+      fn();
+    }, ms);
+    timersRef.current.push(id);
+    return id;
+  }, []);
+
+  const clearTimers = useCallback(() => {
+    timersRef.current.forEach((id) => window.clearTimeout(id));
+    timersRef.current = [];
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      clearTimers();
+      stopCurrentSpeech();
+    };
+  }, [clearTimers]);
 
   // Custom RAZ Words state
   const [customWords, setCustomWords] = useState<string[]>(() => {
@@ -90,13 +117,18 @@ export const RazCompanionModal: React.FC<Props> = ({ onClose }) => {
     const next = pool[Math.floor(Math.random() * pool.length)] ?? words[0];
     setQuizTarget(next);
     setQuizWrong(null);
-    setTimeout(() => playWord(next), 220);
+    setQuizLocked(false);
+    scheduleTimer(() => playWord(next), 220);
   };
 
   const handleToggleQuiz = () => {
+    clearTimers();
+    stopCurrentSpeech();
     if (quizActive) {
       setQuizActive(false);
       setQuizTarget(null);
+      setQuizWrong(null);
+      setQuizLocked(false);
     } else {
       setQuizActive(true);
       setQuizScore(0);
@@ -110,14 +142,16 @@ export const RazCompanionModal: React.FC<Props> = ({ onClose }) => {
       playWord(word);
       return;
     }
+    if (quizLocked || !quizTarget) return;
     if (word === quizTarget) {
+      setQuizLocked(true);
       playSuccessSfx();
       setQuizScore((s) => s + 1);
-      setTimeout(() => pickNextQuizWord(deck.words, word), 750);
+      scheduleTimer(() => pickNextQuizWord(deck.words, word), 750);
     } else {
       playGentleTryAgainSfx();
       setQuizWrong(word);
-      setTimeout(() => setQuizWrong(null), 420);
+      scheduleTimer(() => setQuizWrong(null), 420);
     }
   };
 
@@ -170,15 +204,16 @@ export const RazCompanionModal: React.FC<Props> = ({ onClose }) => {
       const nextIdx = filledIdx + 1;
       setFilledIdx(nextIdx);
       if (nextIdx === customChunks.length) {
-        setTimeout(() => {
+        const targetWord = activeCustom;
+        scheduleTimer(() => {
           playSuccessSfx();
-          setTimeout(() => playWord(activeCustom), 250);
+          scheduleTimer(() => playWord(targetWord), 250);
         }, 250);
       }
     } else {
       playGentleTryAgainSfx();
       setWrongTile(tile.id);
-      setTimeout(() => setWrongTile(null), 400);
+      scheduleTimer(() => setWrongTile(null), 400);
     }
   };
 
@@ -227,7 +262,11 @@ export const RazCompanionModal: React.FC<Props> = ({ onClose }) => {
         {/* Mode Tabs */}
         <div className="flex items-center gap-2 bg-[#FAF5EC] p-1.5 rounded-2xl border border-[#EAE0D0] w-fit">
           <button
-            onClick={() => setTab('decks')}
+            onClick={() => {
+              clearTimers();
+              stopCurrentSpeech();
+              setTab('decks');
+            }}
             className={`px-4 py-2 rounded-xl font-display font-bold text-sm cursor-pointer transition-all ${
               tab === 'decks'
                 ? 'bg-[#D97757] text-[#FFFDF9] shadow-xs'
@@ -238,8 +277,12 @@ export const RazCompanionModal: React.FC<Props> = ({ onClose }) => {
           </button>
           <button
             onClick={() => {
+              clearTimers();
+              stopCurrentSpeech();
               setTab('custom');
               setQuizActive(false);
+              setQuizTarget(null);
+              setQuizLocked(false);
             }}
             className={`px-4 py-2 rounded-xl font-display font-bold text-sm cursor-pointer transition-all ${
               tab === 'custom'
@@ -260,8 +303,13 @@ export const RazCompanionModal: React.FC<Props> = ({ onClose }) => {
                   <button
                     key={d.level}
                     onClick={() => {
+                      clearTimers();
+                      stopCurrentSpeech();
                       setLevel(d.level);
                       setQuizActive(false);
+                      setQuizTarget(null);
+                      setQuizWrong(null);
+                      setQuizLocked(false);
                     }}
                     className={`px-3.5 py-1.5 rounded-2xl font-display font-bold text-sm border-2 cursor-pointer transition-all ${
                       level === d.level
@@ -386,8 +434,10 @@ export const RazCompanionModal: React.FC<Props> = ({ onClose }) => {
                   >
                     <button
                       onClick={() => {
+                        clearTimers();
                         setActiveCustom(w);
                         setFilledIdx(0);
+                        setWrongTile(null);
                         clearCanvas();
                         playWord(w);
                       }}
@@ -529,6 +579,10 @@ export const RazCompanionModal: React.FC<Props> = ({ onClose }) => {
                           lastPtRef.current = pt;
                         }}
                         onPointerUp={() => {
+                          isDrawingRef.current = false;
+                          lastPtRef.current = null;
+                        }}
+                        onPointerCancel={() => {
                           isDrawingRef.current = false;
                           lastPtRef.current = null;
                         }}

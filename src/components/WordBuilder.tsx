@@ -32,6 +32,23 @@ export const WordBuilder: React.FC<Props> = ({ unit, onComplete }) => {
   const [solved, setSolved] = useState(false);
   const [listeningBoxIdx, setListeningBoxIdx] = useState<number>(-1);
   const introPlayedRef = useRef(false);
+  const timersRef = useRef<number[]>([]);
+
+  const scheduleTimer = useCallback((fn: () => void, ms: number) => {
+    const id = window.setTimeout(() => {
+      timersRef.current = timersRef.current.filter((t) => t !== id);
+      fn();
+    }, ms);
+    timersRef.current.push(id);
+    return id;
+  }, []);
+
+  const clearTimers = useCallback(() => {
+    timersRef.current.forEach((id) => window.clearTimeout(id));
+    timersRef.current = [];
+  }, []);
+
+  useEffect(() => clearTimers, [clearTimers]);
 
   const nextSlot = filled.findIndex((x) => x === null);
 
@@ -95,12 +112,12 @@ export const WordBuilder: React.FC<Props> = ({ unit, onComplete }) => {
 
       if (nextSlot === letterCount - 1) {
         setSolved(true);
-        setTimeout(() => {
+        scheduleTimer(() => {
           playSuccessSfx();
-          setTimeout(() => playWord(current.word), 250);
+          scheduleTimer(() => playWord(current.word), 250);
         }, 320);
 
-        setTimeout(() => {
+        scheduleTimer(() => {
           if (idx + 1 < challengeWords.length) {
             const nextLen = challengeWords[idx + 1].letters.length;
             setIdx((i) => i + 1);
@@ -116,7 +133,7 @@ export const WordBuilder: React.FC<Props> = ({ unit, onComplete }) => {
       playGentleTryAgainSfx();
       setWrongTile(tileId);
       setSlotMisses((m) => m + 1);
-      setTimeout(() => setWrongTile(null), 420);
+      scheduleTimer(() => setWrongTile(null), 420);
     }
   };
 
@@ -131,25 +148,25 @@ export const WordBuilder: React.FC<Props> = ({ unit, onComplete }) => {
   return (
     <div className="flex flex-col items-center justify-between h-full max-w-4xl mx-auto px-4 py-2 gap-4">
       {/* Header */}
-      <div className="w-full flex items-center justify-between storybook-card rounded-3xl px-6 py-3.5">
-        <div className="flex items-center gap-3">
-          <div className="w-11 h-11 rounded-2xl bg-[#F2EDF7] text-[#9B82B8] flex items-center justify-center">
-            <Grid2X2 className="w-6 h-6" />
+      <div className="w-full flex items-center justify-between gap-2 storybook-card rounded-3xl px-4 sm:px-6 py-3 sm:py-3.5">
+        <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+          <div className="w-9 h-9 sm:w-11 sm:h-11 rounded-2xl bg-[#F2EDF7] text-[#9B82B8] flex items-center justify-center shrink-0">
+            <Grid2X2 className="w-5 h-5 sm:w-6 sm:h-6" />
           </div>
-          <div>
-            <h2 className="text-xl font-display font-bold text-[#3D322A]">
+          <div className="min-w-0">
+            <h2 className="text-lg sm:text-xl font-display font-bold text-[#3D322A] leading-tight">
               Sound Boxes
             </h2>
-            <p className="text-sm text-[#8A7B6E] font-semibold">
+            <p className="text-xs sm:text-sm text-[#8A7B6E] font-semibold">
               {slotMisses >= 2
                 ? 'Look at the glowing wooden tile for a hint'
                 : 'Tap each letter in order to spell the word'}
             </p>
           </div>
         </div>
-        <div className="flex items-center gap-1.5 bg-[#FAF5EC] px-3.5 py-2 rounded-2xl border border-[#EAE0D0] whitespace-nowrap shrink-0">
-          <Sparkles className="w-5 h-5 text-[#E6A93B] shrink-0" />
-          <span className="font-display font-bold text-[#6E6054] text-base sm:text-lg">
+        <div className="flex items-center gap-1.5 bg-[#FAF5EC] px-3 sm:px-3.5 py-1.5 sm:py-2 rounded-2xl border border-[#EAE0D0] whitespace-nowrap shrink-0">
+          <Sparkles className="w-4 h-4 sm:w-5 sm:h-5 text-[#E6A93B] shrink-0" />
+          <span className="font-display font-bold text-[#6E6054] text-sm sm:text-lg">
             {idx + 1} / {challengeWords.length}
           </span>
         </div>
@@ -230,8 +247,8 @@ export const WordBuilder: React.FC<Props> = ({ unit, onComplete }) => {
         </div>
       </div>
 
-      {/* Wooden Letter Tiles Bank */}
-      <div className="w-full flex items-center justify-center gap-3 sm:gap-5 flex-wrap py-2">
+      {/* Wooden Letter Tiles Bank — fits 5 tiles in a single row on 390px mobile */}
+      <div className="w-full flex items-center justify-center gap-2.5 sm:gap-5 flex-wrap py-2">
         {tiles.map((tile) => {
           const isHint = slotMisses >= 2 && tile.letter === expectedLetter && !solved;
           const isWrong = wrongTile === tile.id;
@@ -239,8 +256,8 @@ export const WordBuilder: React.FC<Props> = ({ unit, onComplete }) => {
             <button
               key={tile.id}
               onClick={() => handleTileTap(tile.letter, tile.id)}
-              className={`wood-btn w-18 h-18 sm:w-22 sm:h-22 rounded-3xl bg-[#F3DFB9] border-2 border-[#E0C79B] text-[#4E3B28] font-display font-bold ${
-                tile.letter.length > 1 ? 'text-3xl sm:text-4xl' : 'text-4xl sm:text-5xl'
+              className={`wood-btn w-15 h-15 sm:w-22 sm:h-22 rounded-2xl sm:rounded-3xl bg-[#F3DFB9] border-2 border-[#E0C79B] text-[#4E3B28] font-display font-bold ${
+                tile.letter.length > 1 ? 'text-2xl sm:text-4xl' : 'text-3xl sm:text-5xl'
               } flex items-center justify-center cursor-pointer ${
                 isHint ? 'animate-hint-glow ring-4 ring-[#E6A93B] scale-110' : ''
               } ${isWrong ? 'animate-shake bg-[#F2D5D9] border-[#D87A88]' : ''}`}
@@ -253,7 +270,10 @@ export const WordBuilder: React.FC<Props> = ({ unit, onComplete }) => {
 
       <div className="w-full flex justify-end">
         <button
-          onClick={onComplete}
+          onClick={() => {
+            clearTimers();
+            onComplete();
+          }}
           className="text-[#9A8B7C] hover:text-[#3D322A] text-sm font-bold flex items-center gap-1 px-3 py-1 rounded-xl cursor-pointer transition-colors"
         >
           Skip to Story <ArrowRight className="w-4 h-4" />

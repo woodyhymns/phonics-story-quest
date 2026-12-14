@@ -1,12 +1,16 @@
-// Audio manager: plays pre-generated crisp US English MP3s with Web Speech fallback + Web Audio API SFX
+// Audio manager: plays pre-generated crisp US English MP3s with cancellation-safe Promises + Web Audio API SFX
 
 let currentAudio: HTMLAudioElement | null = null;
+let activeCleanup: (() => void) | null = null;
+let speechGeneration = 0;
 let audioCtx: AudioContext | null = null;
 
 function getAudioCtx(): AudioContext | null {
   if (typeof window === 'undefined') return null;
   if (!audioCtx) {
-    const Ctx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+    const Ctx =
+      window.AudioContext ||
+      (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
     if (Ctx) audioCtx = new Ctx();
   }
   if (audioCtx && audioCtx.state === 'suspended') {
@@ -15,7 +19,12 @@ function getAudioCtx(): AudioContext | null {
   return audioCtx;
 }
 
-export function stopCurrentSpeech() {
+function stopActiveAudio() {
+  if (activeCleanup) {
+    const fn = activeCleanup;
+    activeCleanup = null;
+    fn();
+  }
   if (currentAudio) {
     currentAudio.pause();
     currentAudio.currentTime = 0;
@@ -26,39 +35,59 @@ export function stopCurrentSpeech() {
   }
 }
 
-function playMp3(url: string, fallbackText?: string): Promise<void> {
+export function stopCurrentSpeech() {
+  speechGeneration += 1;
+  stopActiveAudio();
+}
+
+function playMp3(url: string, fallbackText?: string, preserveSequence = false): Promise<void> {
   return new Promise((resolve) => {
-    stopCurrentSpeech();
+    if (preserveSequence) {
+      stopActiveAudio();
+    } else {
+      stopCurrentSpeech();
+    }
     const audio = new Audio(url);
     currentAudio = audio;
-    audio.onended = () => {
+    let settled = false;
+
+    const finish = () => {
+      if (settled) return;
+      settled = true;
       if (currentAudio === audio) currentAudio = null;
+      if (activeCleanup === finish) activeCleanup = null;
+      audio.onended = null;
+      audio.onerror = null;
       resolve();
     };
+
+    activeCleanup = finish;
+    audio.onended = finish;
     audio.onerror = () => {
+      if (settled) return;
       if (currentAudio === audio) currentAudio = null;
       if (fallbackText && typeof window !== 'undefined' && 'speechSynthesis' in window) {
         const u = new SpeechSynthesisUtterance(fallbackText);
         u.lang = 'en-US';
         u.rate = 0.85;
-        u.onend = () => resolve();
-        u.onerror = () => resolve();
+        u.onend = finish;
+        u.onerror = finish;
         window.speechSynthesis.speak(u);
       } else {
-        resolve();
+        finish();
       }
     };
-    audio.play().catch(() => resolve());
+    audio.play().catch(finish);
   });
 }
 
-const AUDIO_VERSION = 'v11';
+const AUDIO_VERSION = 'v12';
 const BASE = import.meta.env.BASE_URL || '/';
 
 export function playMagicChimeSfx() {
   const ctx = getAudioCtx();
   if (!ctx) return;
-  const notes = [880, 1174.66]; // A5 -> D6 soft fairy twinkle for silent Magic E
+  const notes = [880, 1174.66];
   notes.forEach((freq, idx) => {
     const osc = ctx.createOscillator();
     const gain = ctx.createGain();
@@ -74,13 +103,17 @@ export function playMagicChimeSfx() {
   });
 }
 
-export function playPhoneme(soundKey: string): Promise<void> {
+function playPhonemeInternal(soundKey: string, preserveSequence: boolean): Promise<void> {
   const key = soundKey.toLowerCase();
   if (key === 'silent') {
     playMagicChimeSfx();
     return new Promise((r) => setTimeout(r, 180));
   }
-  return playMp3(`${BASE}audio/phonemes/${key}.mp3?${AUDIO_VERSION}`, key);
+  return playMp3(`${BASE}audio/phonemes/${key}.mp3?${AUDIO_VERSION}`, key, preserveSequence);
+}
+
+export function playPhoneme(soundKey: string): Promise<void> {
+  return playPhonemeInternal(soundKey, false);
 }
 
 export function playWord(word: string): Promise<void> {
@@ -104,9 +137,10 @@ export function playSentenceWithSync(
     const audio = new Audio(url);
     currentAudio = audio;
     let rafId = 0;
+    let settled = false;
 
     const tick = () => {
-      if (currentAudio !== audio || audio.paused || audio.ended) return;
+      if (settled || currentAudio !== audio || audio.paused || audio.ended) return;
       if (wordSpans && wordSpans.length > 0) {
         const ms = audio.currentTime * 1000;
         const idx = wordSpans.findIndex(([start, end]) => ms >= start && ms <= end + 40);
@@ -116,20 +150,29 @@ export function playSentenceWithSync(
     };
 
     const cleanup = () => {
+      if (settled) return;
+      settled = true;
       if (rafId) cancelAnimationFrame(rafId);
       if (currentAudio === audio) currentAudio = null;
+      if (activeCleanup === cleanup) activeCleanup = null;
+      audio.onplay = null;
+      audio.onended = null;
+      audio.onerror = null;
       onWordIndex(null);
       resolve();
     };
 
+    activeCleanup = cleanup;
+
     audio.onplay = () => {
-      if (wordSpans && wordSpans.length > 0) {
+      if (!settled && wordSpans && wordSpans.length > 0) {
         onWordIndex(0);
         rafId = requestAnimationFrame(tick);
       }
     };
     audio.onended = cleanup;
     audio.onerror = () => {
+      if (settled) return;
       if (rafId) cancelAnimationFrame(rafId);
       if (currentAudio === audio) currentAudio = null;
       onWordIndex(null);
@@ -137,11 +180,11 @@ export function playSentenceWithSync(
         const u = new SpeechSynthesisUtterance(fallbackText);
         u.lang = 'en-US';
         u.rate = 0.85;
-        u.onend = () => resolve();
-        u.onerror = () => resolve();
+        u.onend = cleanup;
+        u.onerror = cleanup;
         window.speechSynthesis.speak(u);
       } else {
-        resolve();
+        cleanup();
       }
     };
     audio.play().catch(cleanup);
@@ -158,19 +201,38 @@ export async function playBlendSequence(
   onStep?: (index: number) => void,
   soundKeys?: string[]
 ) {
+  stopCurrentSpeech();
+  const gen = speechGeneration;
+
   for (let i = 0; i < letters.length; i++) {
+    if (gen !== speechGeneration) {
+      onStep?.(-1);
+      return;
+    }
     onStep?.(i);
     const key = soundKeys?.[i] ?? letters[i];
-    await playPhoneme(key);
+    await playPhonemeInternal(key, true);
+    if (gen !== speechGeneration) {
+      onStep?.(-1);
+      return;
+    }
     await new Promise((r) => setTimeout(r, 110));
+    if (gen !== speechGeneration) {
+      onStep?.(-1);
+      return;
+    }
   }
-  onStep?.(letters.length); // signal full word
+  onStep?.(letters.length);
   await new Promise((r) => setTimeout(r, 140));
-  await playWord(fullWord);
+  if (gen !== speechGeneration) {
+    onStep?.(-1);
+    return;
+  }
+  const cleanWord = fullWord.toLowerCase().replace(/[^a-z]/g, '');
+  await playMp3(`${BASE}audio/words/${cleanWord}.mp3?${AUDIO_VERSION}`, cleanWord, true);
   onStep?.(-1);
 }
 
-// Playful Web Audio API sound effects (zero external dependencies)
 export function playPopSfx() {
   const ctx = getAudioCtx();
   if (!ctx) return;
@@ -190,7 +252,7 @@ export function playPopSfx() {
 export function playSuccessSfx() {
   const ctx = getAudioCtx();
   if (!ctx) return;
-  const notes = [523.25, 659.25, 783.99]; // C5 E5 G5
+  const notes = [523.25, 659.25, 783.99];
   notes.forEach((freq, idx) => {
     const osc = ctx.createOscillator();
     const gain = ctx.createGain();

@@ -1,4 +1,4 @@
-import React, { useState, useRef, useMemo } from 'react';
+import React, { useState, useRef, useMemo, useEffect, useCallback } from 'react';
 import {
   Volume2,
   RotateCcw,
@@ -78,8 +78,26 @@ export const StoryStudio: React.FC<Props> = ({ unit, onFinish }) => {
   const lastPtRef = useRef<{ x: number; y: number } | null>(null);
   const [penColor, setPenColor] = useState(CRAYON_COLORS[0].hex);
   const [showTraceGuide, setShowTraceGuide] = useState(true);
+  const timersRef = useRef<number[]>([]);
+
+  const scheduleTimer = useCallback((fn: () => void, ms: number) => {
+    const id = window.setTimeout(() => {
+      timersRef.current = timersRef.current.filter((t) => t !== id);
+      fn();
+    }, ms);
+    timersRef.current.push(id);
+    return id;
+  }, []);
+
+  const clearTimers = useCallback(() => {
+    timersRef.current.forEach((id) => window.clearTimeout(id));
+    timersRef.current = [];
+  }, []);
+
+  useEffect(() => clearTimers, [clearTimers]);
 
   const goToPage = (nextIdx: number) => {
+    clearTimers();
     setPageIdx(nextIdx);
     setPlacedIds([]);
     setWrongId(null);
@@ -159,16 +177,18 @@ export const StoryStudio: React.FC<Props> = ({ unit, onFinish }) => {
       if (nextPlaced.length === targetTokens.length) {
         setSolved(true);
         setHasPracticed(true);
-        setTimeout(() => {
+        const solvedPageId = page.id;
+        const solvedSentence = page.sentence;
+        scheduleTimer(() => {
           playSuccessSfx();
-          setTimeout(() => playSentence(page.id, page.sentence), 260);
+          scheduleTimer(() => playSentence(solvedPageId, solvedSentence), 260);
         }, 280);
       }
     } else {
       playGentleTryAgainSfx();
       setWrongId(item.id);
       setMisses((m) => m + 1);
-      setTimeout(() => setWrongId(null), 420);
+      scheduleTimer(() => setWrongId(null), 420);
     }
   };
 
@@ -406,6 +426,7 @@ export const StoryStudio: React.FC<Props> = ({ unit, onFinish }) => {
                 onPointerMove={handlePointerMove}
                 onPointerUp={handlePointerUp}
                 onPointerLeave={handlePointerUp}
+                onPointerCancel={handlePointerUp}
                 style={{ touchAction: 'none' }}
                 className="relative z-10 w-full h-full cursor-crosshair"
               />

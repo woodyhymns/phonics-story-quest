@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { ChevronUp, ChevronDown, Volume2, Sparkles, X, CheckCircle2 } from 'lucide-react';
 import {
   playPhoneme,
@@ -6,6 +6,7 @@ import {
   playBlendSequence,
   playPopSfx,
   playSuccessSfx,
+  stopCurrentSpeech,
 } from '../utils/audio';
 
 interface Props {
@@ -37,13 +38,22 @@ export const BlendingBoard: React.FC<Props> = ({ onClose }) => {
   const currentWord = `${l1}${l2}${l3}`;
   const isRealWord = REAL_WORDS.has(currentWord);
 
-  const cycle = (setter: React.Dispatch<React.SetStateAction<number>>, list: string[], delta: number) => {
+  useEffect(() => {
+    return () => {
+      stopCurrentSpeech();
+    };
+  }, []);
+
+  const cycle = (
+    currentIdx: number,
+    setter: React.Dispatch<React.SetStateAction<number>>,
+    list: string[],
+    delta: number
+  ) => {
     playPopSfx();
-    setter((prev) => {
-      const next = (prev + delta + list.length) % list.length;
-      playPhoneme(list[next]);
-      return next;
-    });
+    const next = (currentIdx + delta + list.length) % list.length;
+    setter(next);
+    playPhoneme(list[next]);
   };
 
   const handleBlend = async () => {
@@ -64,9 +74,9 @@ export const BlendingBoard: React.FC<Props> = ({ onClose }) => {
   };
 
   const stacks = [
-    { label: 'Start', letter: l1, isVowel: false, onUp: () => cycle(setC1, ONSETS, -1), onDown: () => cycle(setC1, ONSETS, 1) },
-    { label: 'Vowel', letter: l2, isVowel: true, onUp: () => cycle(setV, VOWELS, -1), onDown: () => cycle(setV, VOWELS, 1) },
-    { label: 'End', letter: l3, isVowel: false, onUp: () => cycle(setC2, CODAS, -1), onDown: () => cycle(setC2, CODAS, 1) },
+    { label: 'Start', letter: l1, isVowel: false, onUp: () => cycle(c1, setC1, ONSETS, -1), onDown: () => cycle(c1, setC1, ONSETS, 1) },
+    { label: 'Vowel', letter: l2, isVowel: true, onUp: () => cycle(v, setV, VOWELS, -1), onDown: () => cycle(v, setV, VOWELS, 1) },
+    { label: 'End', letter: l3, isVowel: false, onUp: () => cycle(c2, setC2, CODAS, -1), onDown: () => cycle(c2, setC2, CODAS, 1) },
   ];
 
   return (

@@ -60,11 +60,23 @@ const UNIT_ACCENTS: Record<string, { badge: string; btn: string }> = {
 function loadProgress(): ProgressState {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    if (raw) return JSON.parse(raw);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed === 'object') {
+        return {
+          completedStages:
+            parsed.completedStages && typeof parsed.completedStages === 'object'
+              ? parsed.completedStages
+              : {},
+          stickers: Array.isArray(parsed.stickers) ? parsed.stickers : [],
+          tappedWords: Array.isArray(parsed.tappedWords) ? parsed.tappedWords : [],
+        };
+      }
+    }
   } catch {
     // ignore
   }
-  return { completedStages: {}, stickers: [] };
+  return { completedStages: {}, stickers: [], tappedWords: [] };
 }
 
 export function App() {
@@ -100,6 +112,7 @@ export function App() {
           ? [...prev.stickers, unlockStickerId]
           : prev.stickers;
       return {
+        ...prev,
         completedStages: { ...prev.completedStages, [unitId]: nextStages },
         stickers: nextStickers,
       };

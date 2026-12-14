@@ -125,13 +125,19 @@ describe('Curriculum & Asset Invariants (Property Tests)', () => {
     expect(missing).toEqual([]);
   });
 
-  it('every RAZ Level A/B/C sight word has an MP3 on disk and sound chunker preserves digraphs', () => {
+  it('every RAZ Level A-F sight word, default custom word, and all 26 alphabet phonemes have MP3s on disk', () => {
     for (const deck of RAZ_DECKS) {
       expect(deck.words).toHaveLength(16);
       for (const w of deck.words) {
         const key = w.toLowerCase();
         expect(fs.existsSync(path.join(AUDIO_DIR, 'words', `${key}.mp3`)), `Missing RAZ word: ${key}`).toBe(true);
       }
+    }
+    for (const w of ['jump', 'duck', 'play', 'look', 'come']) {
+      expect(fs.existsSync(path.join(AUDIO_DIR, 'words', `${w}.mp3`)), `Missing custom RAZ word: ${w}`).toBe(true);
+    }
+    for (const ch of 'abcdefghijklmnopqrstuvwxyz') {
+      expect(fs.existsSync(path.join(AUDIO_DIR, 'phonemes', `${ch}.mp3`)), `Missing alphabet phoneme: ${ch}`).toBe(true);
     }
     expect(splitIntoSoundChunks('ship')).toEqual(['sh', 'i', 'p']);
     expect(splitIntoSoundChunks('star')).toEqual(['s', 't', 'ar']);

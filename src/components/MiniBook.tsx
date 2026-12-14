@@ -55,11 +55,57 @@ export const MiniBook: React.FC<Props> = ({ unit, onComplete, onWordTapped }) =>
   const [isPlayingBack, setIsPlayingBack] = useState(false);
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const chunksRef = useRef<Blob[]>([]);
+  const recordingsRef = useRef<Record<number, string>>({});
+  const voiceAudioRef = useRef<HTMLAudioElement | null>(null);
+  const turnTimerRef = useRef<number | null>(null);
+  const isMountedRef = useRef(true);
 
   const heartIntroRef = useRef(false);
   const bookIntroRef = useRef(false);
 
-  const page = unit.story[pageIdx];
+  const page = unit.story[Math.min(pageIdx, unit.story.length - 1)];
+
+  useEffect(() => {
+    recordingsRef.current = recordings;
+  }, [recordings]);
+
+  // Clean up mic, voice playback, timers, and recorded blob URLs ONLY on unmount
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+      if (turnTimerRef.current) window.clearTimeout(turnTimerRef.current);
+      if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
+        mediaRecorderRef.current.stop();
+      }
+      if (voiceAudioRef.current) {
+        voiceAudioRef.current.pause();
+        voiceAudioRef.current = null;
+      }
+      stopCurrentSpeech();
+      Object.values(recordingsRef.current).forEach((url) => URL.revokeObjectURL(url));
+    };
+  }, []);
+
+  const goToBookPage = (nextIdx: number) => {
+    if (turnTimerRef.current) {
+      window.clearTimeout(turnTimerRef.current);
+      turnTimerRef.current = null;
+    }
+    if (isRecording && mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
+      mediaRecorderRef.current.stop();
+      setIsRecording(false);
+    }
+    if (voiceAudioRef.current) {
+      voiceAudioRef.current.pause();
+      voiceAudioRef.current = null;
+      setIsPlayingBack(false);
+    }
+    stopCurrentSpeech();
+    setActiveTokenIdx(null);
+    setBlendingLetters(null);
+    setPageIdx(Math.max(0, Math.min(unit.story.length - 1, nextIdx)));
+  };
 
   useEffect(() => {
     if (phase === 'heart' && !heartIntroRef.current) {
@@ -71,13 +117,6 @@ export const MiniBook: React.FC<Props> = ({ unit, onComplete, onWordTapped }) =>
       playPrompt('book_intro', 'Time to read your book! Tap any word for help.');
     }
   }, [phase]);
-
-  // Clean up object URLs on unmount
-  useEffect(() => {
-    return () => {
-      Object.values(recordings).forEach((url) => URL.revokeObjectURL(url));
-    };
-  }, [recordings]);
 
   const handleHeartTap = (word: string) => {
     playPopSfx();
@@ -125,20 +164,26 @@ export const MiniBook: React.FC<Props> = ({ unit, onComplete, onWordTapped }) =>
     }
 
     try {
+      const targetPage = pageIdx;
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      if (!isMountedRef.current) {
+        stream.getTracks().forEach((t) => t.stop());
+        return;
+      }
       const recorder = new MediaRecorder(stream);
       chunksRef.current = [];
       recorder.ondataavailable = (e) => {
         if (e.data.size > 0) chunksRef.current.push(e.data);
       };
       recorder.onstop = () => {
+        stream.getTracks().forEach((t) => t.stop());
+        if (!isMountedRef.current) return;
         const blob = new Blob(chunksRef.current, { type: 'audio/webm' });
         const url = URL.createObjectURL(blob);
         setRecordings((prev) => {
-          if (prev[pageIdx]) URL.revokeObjectURL(prev[pageIdx]);
-          return { ...prev, [pageIdx]: url };
+          if (prev[targetPage]) URL.revokeObjectURL(prev[targetPage]);
+          return { ...prev, [targetPage]: url };
         });
-        stream.getTracks().forEach((t) => t.stop());
       };
       mediaRecorderRef.current = recorder;
       recorder.start();
@@ -152,16 +197,27 @@ export const MiniBook: React.FC<Props> = ({ unit, onComplete, onWordTapped }) =>
     const url = recordings[pageIdx];
     if (!url) return;
     stopCurrentSpeech();
+    if (voiceAudioRef.current) {
+      voiceAudioRef.current.pause();
+    }
     const audio = new Audio(url);
+    voiceAudioRef.current = audio;
     setIsPlayingBack(true);
-    audio.onended = () => setIsPlayingBack(false);
-    audio.onerror = () => setIsPlayingBack(false);
+    audio.onended = () => {
+      if (voiceAudioRef.current === audio) voiceAudioRef.current = null;
+      setIsPlayingBack(false);
+    };
+    audio.onerror = () => {
+      if (voiceAudioRef.current === audio) voiceAudioRef.current = null;
+      setIsPlayingBack(false);
+    };
     audio.play().catch(() => setIsPlayingBack(false));
   };
 
   const handleStampPage = () => {
-    if (isRecording) {
-      mediaRecorderRef.current?.stop();
+    if (turnTimerRef.current) return; // Prevent rapid double-tap from skipping two pages or crashing!
+    if (isRecording && mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
+      mediaRecorderRef.current.stop();
       setIsRecording(false);
     }
     stopCurrentSpeech();
@@ -170,11 +226,13 @@ export const MiniBook: React.FC<Props> = ({ unit, onComplete, onWordTapped }) =>
     setStampedPages(nextStamped);
 
     if (pageIdx + 1 < unit.story.length) {
-      setTimeout(() => {
-        setPageIdx((p) => p + 1);
+      turnTimerRef.current = window.setTimeout(() => {
+        turnTimerRef.current = null;
+        goToBookPage(pageIdx + 1);
       }, 450);
     } else {
-      setTimeout(() => {
+      turnTimerRef.current = window.setTimeout(() => {
+        turnTimerRef.current = null;
         setPhase('studio');
       }, 450);
     }
@@ -327,10 +385,7 @@ export const MiniBook: React.FC<Props> = ({ unit, onComplete, onWordTapped }) =>
             {unit.story.map((p, i) => (
               <button
                 key={p.id}
-                onClick={() => {
-                  stopCurrentSpeech();
-                  setPageIdx(i);
-                }}
+                onClick={() => goToBookPage(i)}
                 aria-label={`Page ${i + 1}`}
                 className={`h-2.5 rounded-full transition-all cursor-pointer ${
                   i === pageIdx
@@ -469,10 +524,7 @@ export const MiniBook: React.FC<Props> = ({ unit, onComplete, onWordTapped }) =>
           {/* Page Navigation */}
           <div className="w-full flex items-center justify-between gap-3 pt-2 border-t border-[#F0E6D6]">
             <button
-              onClick={() => {
-                stopCurrentSpeech();
-                setPageIdx((p) => Math.max(0, p - 1));
-              }}
+              onClick={() => goToBookPage(pageIdx - 1)}
               disabled={pageIdx === 0}
               className="wood-btn px-4 py-2.5 rounded-2xl bg-[#F3ECE0] text-[#6E6054] font-display font-bold disabled:opacity-35 flex items-center gap-1 cursor-pointer"
             >

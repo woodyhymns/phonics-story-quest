@@ -56,6 +56,23 @@ export const WarmupBubbles: React.FC<Props> = ({ unit, onComplete }) => {
   const [wrongLetter, setWrongLetter] = useState<string | null>(null);
   const [misses, setMisses] = useState(0);
   const introPlayedRef = useRef(false);
+  const timersRef = useRef<number[]>([]);
+
+  const scheduleTimer = useCallback((fn: () => void, ms: number) => {
+    const id = window.setTimeout(() => {
+      timersRef.current = timersRef.current.filter((t) => t !== id);
+      fn();
+    }, ms);
+    timersRef.current.push(id);
+    return id;
+  }, []);
+
+  const clearTimers = useCallback(() => {
+    timersRef.current.forEach((id) => window.clearTimeout(id));
+    timersRef.current = [];
+  }, []);
+
+  useEffect(() => clearTimers, [clearTimers]);
 
   const totalRounds = questionOrder.length;
   const target = questionOrder[round];
@@ -90,10 +107,10 @@ export const WarmupBubbles: React.FC<Props> = ({ unit, onComplete }) => {
     if (popped) return;
     if (letter === target.letter) {
       playPopSfx();
-      setTimeout(() => playSuccessSfx(), 120);
+      scheduleTimer(() => playSuccessSfx(), 120);
       setPopped(true);
       setWrongLetter(null);
-      setTimeout(() => {
+      scheduleTimer(() => {
         if (round + 1 < totalRounds) {
           setRound((r) => r + 1);
           setPopped(false);
@@ -106,7 +123,7 @@ export const WarmupBubbles: React.FC<Props> = ({ unit, onComplete }) => {
       playGentleTryAgainSfx();
       setWrongLetter(letter);
       setMisses((m) => m + 1);
-      setTimeout(() => setWrongLetter(null), 450);
+      scheduleTimer(() => setWrongLetter(null), 450);
     }
   };
 
@@ -176,7 +193,10 @@ export const WarmupBubbles: React.FC<Props> = ({ unit, onComplete }) => {
       {/* Skip */}
       <div className="flex items-center justify-end w-full">
         <button
-          onClick={onComplete}
+          onClick={() => {
+            clearTimers();
+            onComplete();
+          }}
           className="text-[#9A8B7C] hover:text-[#3D322A] text-sm font-bold flex items-center gap-1 px-3 py-1.5 rounded-xl cursor-pointer transition-colors"
         >
           Skip to Blend <ArrowRight className="w-4 h-4" />
