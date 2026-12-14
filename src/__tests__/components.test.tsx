@@ -131,11 +131,19 @@ describe('Core Phonics Interactive Components (UT)', () => {
       });
     }
 
-    // Final page -> Finish Book -> Celebration screen
+    // Final page -> Finish Book -> Story Studio (Build Sentence + Write It) -> Collect Sticker -> Celebration
     fireEvent.click(screen.getByRole('button', { name: /Finish Book/i }));
     await act(async () => {
-      await vi.advanceTimersByTimeAsync(600);
+      await vi.advanceTimersByTimeAsync(500);
     });
+    expect(screen.getByText(/Put the story words in order!/i)).toBeInTheDocument();
+
+    // Switch to Write It handwriting pad tab
+    fireEvent.click(screen.getByRole('button', { name: /Write It/i }));
+    expect(screen.getByText(/Trace or write the story sentence!/i)).toBeInTheDocument();
+
+    // Collect Sticker -> Celebration screen
+    fireEvent.click(screen.getByRole('button', { name: /Collect Sticker/i }));
     expect(screen.getByText(/Book Complete/i)).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: /Back to Map/i }));

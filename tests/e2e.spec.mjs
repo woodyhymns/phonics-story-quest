@@ -134,7 +134,12 @@ async function run() {
     await page.waitForTimeout(550);
   }
   await page.getByRole('button', { name: /Finish Book/i }).click();
-  await page.waitForTimeout(700);
+  await page.waitForTimeout(600);
+  // Story Studio: switch to Write It tab, then Collect Sticker
+  await page.getByRole('button', { name: /Write It/i }).click();
+  await page.waitForTimeout(250);
+  await page.getByRole('button', { name: /Collect Sticker/i }).click();
+  await page.waitForTimeout(600);
   await page.getByRole('button', { name: /Back to Map/i }).click();
   await page.waitForTimeout(300);
 

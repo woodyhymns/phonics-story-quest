@@ -19,6 +19,7 @@ import {
 import { PhonicsUnit, StoryToken } from '../data/units';
 import timingsData from '../data/timings.json';
 import { Illustration } from './Illustrations';
+import { StoryStudio } from './StoryStudio';
 import {
   playWord,
   playSentenceWithSync,
@@ -39,7 +40,7 @@ interface Props {
 }
 
 export const MiniBook: React.FC<Props> = ({ unit, onComplete, onWordTapped }) => {
-  const [phase, setPhase] = useState<'heart' | 'book' | 'celebrate'>('heart');
+  const [phase, setPhase] = useState<'heart' | 'book' | 'studio' | 'celebrate'>('heart');
   const [tappedHeart, setTappedHeart] = useState<Record<string, boolean>>({});
 
   const [pageIdx, setPageIdx] = useState(0);
@@ -174,19 +175,23 @@ export const MiniBook: React.FC<Props> = ({ unit, onComplete, onWordTapped }) =>
       }, 450);
     } else {
       setTimeout(() => {
-        playFanfareSfx();
-        confetti({
-          particleCount: 110,
-          spread: 75,
-          colors: ['#D97757', '#6B9B7B', '#E6A93B', '#D87A88', '#6395B8'],
-          origin: { y: 0.6 },
-        });
-        setPhase('celebrate');
-        setTimeout(() => {
-          playPrompt('you_did_it', 'Awesome! You read the whole book!');
-        }, 450);
-      }, 500);
+        setPhase('studio');
+      }, 450);
     }
+  };
+
+  const handleFinishStudio = () => {
+    playFanfareSfx();
+    confetti({
+      particleCount: 110,
+      spread: 75,
+      colors: ['#D97757', '#6B9B7B', '#E6A93B', '#D87A88', '#6395B8'],
+      origin: { y: 0.6 },
+    });
+    setPhase('celebrate');
+    setTimeout(() => {
+      playPrompt('you_did_it', 'Awesome! You read the whole book!');
+    }, 450);
   };
 
   // Phase 1: Heart Words
@@ -254,6 +259,11 @@ export const MiniBook: React.FC<Props> = ({ unit, onComplete, onWordTapped }) =>
         </button>
       </div>
     );
+  }
+
+  // Phase 2.5: Story Studio (Scrambled Sentence Builder + Handwriting Pad!)
+  if (phase === 'studio') {
+    return <StoryStudio unit={unit} onFinish={handleFinishStudio} />;
   }
 
   // Phase 3: Celebration & Sticker Unlock
