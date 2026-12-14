@@ -131,19 +131,32 @@ describe('Core Phonics Interactive Components (UT)', () => {
       });
     }
 
-    // Final page -> Finish Book -> Story Studio (Build Sentence + Write It) -> Collect Sticker -> Celebration
+    // Final page -> Finish Book -> Story Studio (solve Page 1 & click Try Next Page regression test!)
     fireEvent.click(screen.getByRole('button', { name: /Finish Book/i }));
     await act(async () => {
       await vi.advanceTimersByTimeAsync(500);
     });
     expect(screen.getByText(/Put the story words in order!/i)).toBeInTheDocument();
 
+    // Solve Page 1 ("A fat cat in a hat.") in Story Studio
+    for (const token of UNITS[0].story[0].tokens) {
+      const btn = screen
+        .getAllByRole('button')
+        .find((b) => b.textContent === token.text && !(b as HTMLButtonElement).disabled);
+      expect(btn).toBeTruthy();
+      fireEvent.click(btn!);
+    }
+    expect(screen.getByText(/Awesome sentence!/i)).toBeInTheDocument();
+    // Regression: clicking Try Next Page must cleanly advance to Page 2 without crashing!
+    fireEvent.click(screen.getByRole('button', { name: /Try Next Page/i }));
+    expect(screen.getByText(/Page 2 \/ 6/i)).toBeInTheDocument();
+
     // Switch to Write It handwriting pad tab
     fireEvent.click(screen.getByRole('button', { name: /Write It/i }));
     expect(screen.getByText(/Trace or write the story sentence!/i)).toBeInTheDocument();
 
-    // Skip/Collect Sticker -> Celebration screen
-    fireEvent.click(screen.getByRole('button', { name: /Sticker/i }));
+    // Collect Sticker -> Celebration screen
+    fireEvent.click(screen.getByRole('button', { name: /Collect Sticker!/i }));
     expect(screen.getByText(/Book Complete/i)).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: /Back to Map/i }));

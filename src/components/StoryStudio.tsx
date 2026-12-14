@@ -1,4 +1,4 @@
-import React, { useState, useRef, useMemo, useEffect } from 'react';
+import React, { useState, useRef, useMemo } from 'react';
 import {
   Volume2,
   RotateCcw,
@@ -79,14 +79,14 @@ export const StoryStudio: React.FC<Props> = ({ unit, onFinish }) => {
   const [penColor, setPenColor] = useState(CRAYON_COLORS[0].hex);
   const [showTraceGuide, setShowTraceGuide] = useState(true);
 
-  // Reset scramble & canvas when switching story page
-  useEffect(() => {
+  const goToPage = (nextIdx: number) => {
+    setPageIdx(nextIdx);
     setPlacedIds([]);
     setWrongId(null);
     setMisses(0);
     setSolved(false);
     clearCanvas();
-  }, [pageIdx]);
+  };
 
   const clearCanvas = () => {
     const canvas = canvasRef.current;
@@ -207,7 +207,7 @@ export const StoryStudio: React.FC<Props> = ({ unit, onFinish }) => {
         {/* Switch between the 6 story sentences */}
         <div className="flex items-center gap-2">
           <button
-            onClick={() => setPageIdx((p) => (p - 1 + unit.story.length) % unit.story.length)}
+            onClick={() => goToPage((pageIdx - 1 + unit.story.length) % unit.story.length)}
             className="p-2 rounded-xl bg-[#FAF5EC] hover:bg-[#F3ECE0] text-[#6E6054] cursor-pointer"
             aria-label="Previous sentence"
           >
@@ -217,7 +217,7 @@ export const StoryStudio: React.FC<Props> = ({ unit, onFinish }) => {
             Page {pageIdx + 1} / {unit.story.length}
           </span>
           <button
-            onClick={() => setPageIdx((p) => (p + 1) % unit.story.length)}
+            onClick={() => goToPage((pageIdx + 1) % unit.story.length)}
             className="p-2 rounded-xl bg-[#FAF5EC] hover:bg-[#F3ECE0] text-[#6E6054] cursor-pointer"
             aria-label="Next sentence"
           >
@@ -272,7 +272,8 @@ export const StoryStudio: React.FC<Props> = ({ unit, onFinish }) => {
                 </span>
               ) : (
                 placedIds.map((id) => {
-                  const found = scrambled.find((s) => s.id === id)!;
+                  const found = scrambled.find((s) => s.id === id);
+                  if (!found) return null;
                   return (
                     <span
                       key={id}
@@ -290,7 +291,7 @@ export const StoryStudio: React.FC<Props> = ({ unit, onFinish }) => {
                 <CheckCircle2 className="w-6 h-6 text-[#6B9B7B]" />
                 Awesome sentence!
                 <button
-                  onClick={() => setPageIdx((p) => (p + 1) % unit.story.length)}
+                  onClick={() => goToPage((pageIdx + 1) % unit.story.length)}
                   className="ml-2 px-4 py-1.5 rounded-2xl bg-[#D97757] text-[#FFFDF9] text-sm cursor-pointer"
                 >
                   Try Next Page
