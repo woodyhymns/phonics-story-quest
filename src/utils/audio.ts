@@ -1,9 +1,18 @@
-// Audio manager: plays pre-generated crisp US English MP3s with cancellation-safe Promises + Web Audio API SFX
+// Audio manager: plays pre-generated crisp US English MP3s on ONE single shared HTMLAudioElement
+// (making overlapping speech physically impossible even on rapid multi-button tapping!) + Web Audio SFX
 
-let currentAudio: HTMLAudioElement | null = null;
+let sharedAudio: HTMLAudioElement | null = null;
 let activeCleanup: (() => void) | null = null;
 let speechGeneration = 0;
 let audioCtx: AudioContext | null = null;
+
+function getSharedAudio(): HTMLAudioElement {
+  if (!sharedAudio) {
+    sharedAudio = new Audio();
+    sharedAudio.preload = 'auto';
+  }
+  return sharedAudio;
+}
 
 function getAudioCtx(): AudioContext | null {
   if (typeof window === 'undefined') return null;
@@ -25,10 +34,16 @@ function stopActiveAudio() {
     activeCleanup = null;
     fn();
   }
-  if (currentAudio) {
-    currentAudio.pause();
-    currentAudio.currentTime = 0;
-    currentAudio = null;
+  if (sharedAudio) {
+    sharedAudio.onplay = null;
+    sharedAudio.onended = null;
+    sharedAudio.onerror = null;
+    try {
+      sharedAudio.pause();
+      sharedAudio.currentTime = 0;
+    } catch {
+      // ignore in headless/jsdom
+    }
   }
   if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
     window.speechSynthesis.cancel();
@@ -47,14 +62,13 @@ function playMp3(url: string, fallbackText?: string, preserveSequence = false): 
     } else {
       stopCurrentSpeech();
     }
-    const audio = new Audio(url);
-    currentAudio = audio;
+    const myGen = speechGeneration;
+    const audio = getSharedAudio();
     let settled = false;
 
     const finish = () => {
       if (settled) return;
       settled = true;
-      if (currentAudio === audio) currentAudio = null;
       if (activeCleanup === finish) activeCleanup = null;
       audio.onended = null;
       audio.onerror = null;
@@ -64,8 +78,10 @@ function playMp3(url: string, fallbackText?: string, preserveSequence = false): 
     activeCleanup = finish;
     audio.onended = finish;
     audio.onerror = () => {
-      if (settled) return;
-      if (currentAudio === audio) currentAudio = null;
+      if (settled || myGen !== speechGeneration) {
+        finish();
+        return;
+      }
       if (fallbackText && typeof window !== 'undefined' && 'speechSynthesis' in window) {
         const u = new SpeechSynthesisUtterance(fallbackText);
         u.lang = 'en-US';
@@ -77,6 +93,12 @@ function playMp3(url: string, fallbackText?: string, preserveSequence = false): 
         finish();
       }
     };
+    audio.src = url;
+    try {
+      audio.currentTime = 0;
+    } catch {
+      // ignore
+    }
     audio.play().catch(finish);
   });
 }
@@ -133,14 +155,14 @@ export function playSentenceWithSync(
 ): Promise<void> {
   return new Promise((resolve) => {
     stopCurrentSpeech();
+    const myGen = speechGeneration;
     const url = `${BASE}audio/sentences/${sentenceId}.mp3?${AUDIO_VERSION}`;
-    const audio = new Audio(url);
-    currentAudio = audio;
+    const audio = getSharedAudio();
     let rafId = 0;
     let settled = false;
 
     const tick = () => {
-      if (settled || currentAudio !== audio || audio.paused || audio.ended) return;
+      if (settled || myGen !== speechGeneration || audio.paused || audio.ended) return;
       if (wordSpans && wordSpans.length > 0) {
         const ms = audio.currentTime * 1000;
         const idx = wordSpans.findIndex(([start, end]) => ms >= start && ms <= end + 40);
@@ -153,7 +175,6 @@ export function playSentenceWithSync(
       if (settled) return;
       settled = true;
       if (rafId) cancelAnimationFrame(rafId);
-      if (currentAudio === audio) currentAudio = null;
       if (activeCleanup === cleanup) activeCleanup = null;
       audio.onplay = null;
       audio.onended = null;
@@ -165,16 +186,18 @@ export function playSentenceWithSync(
     activeCleanup = cleanup;
 
     audio.onplay = () => {
-      if (!settled && wordSpans && wordSpans.length > 0) {
+      if (!settled && myGen === speechGeneration && wordSpans && wordSpans.length > 0) {
         onWordIndex(0);
         rafId = requestAnimationFrame(tick);
       }
     };
     audio.onended = cleanup;
     audio.onerror = () => {
-      if (settled) return;
+      if (settled || myGen !== speechGeneration) {
+        cleanup();
+        return;
+      }
       if (rafId) cancelAnimationFrame(rafId);
-      if (currentAudio === audio) currentAudio = null;
       onWordIndex(null);
       if (fallbackText && typeof window !== 'undefined' && 'speechSynthesis' in window) {
         const u = new SpeechSynthesisUtterance(fallbackText);
@@ -187,6 +210,12 @@ export function playSentenceWithSync(
         cleanup();
       }
     };
+    audio.src = url;
+    try {
+      audio.currentTime = 0;
+    } catch {
+      // ignore
+    }
     audio.play().catch(cleanup);
   });
 }
