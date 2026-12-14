@@ -9,7 +9,8 @@
     "preview": "vite preview --host",
     "test:ut": "vitest run",
     "test:coverage": "vitest run --coverage",
-    "test:e2e": "node tests/e2e.spec.mjs"
+    "test:e2e": "node tests/e2e.spec.mjs",
+    "verify": "npm run test:ut && npm run build && node scripts/run_e2e_preview.mjs"
   },
   "dependencies": {
     "canvas-confetti": "^1.9.3",

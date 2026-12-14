@@ -1,28 +1,121 @@
 /**
- * Empirical End-to-End Verification Suite for Phonics Story Quest
- * Boots real headless Chrome at Android tablet landscape resolution (1280x800),
- * walks through ALL 8 units, ALL 4 stages, Blending Board, Story Meadow, and Parent Guide,
- * asserts ZERO console errors, ZERO uncaught page errors, ZERO 404 network failures,
- * ZERO broken images, and ZERO horizontal overflow, and saves verification screenshots.
+ * Empirical Release Quality Gate E2E Suite for Phonics Story Quest
+ * Gates enforced:
+ *  1. Zero speechSynthesis robotic fallback (all MP3s must exist & load cleanly)
+ *  2. Full interactive playthrough (8 units, 32 stages, 48 storybook pages, Story Studio Try Next Page,
+ *     RAZ Companion + jump audio, Blending Board, Story Meadow, rapid double-tap Next Page)
+ *  3. Multi-viewport layout geometry checks at 1280x800, 1024x768, and 390x844
+ *     (zero horizontal overflow, zero clipped header buttons, zero sticky-header occlusion)
+ *  4. Zero console errors, zero uncaught page errors, zero 404s, zero broken images, zero Chinese UI text
  */
 import { chromium } from 'playwright-core';
 import fs from 'node:fs';
 import path from 'node:path';
 
 const URL = process.env.APP_URL || 'http://localhost:5173/';
-const CHROME_PATH = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
 const SCREENSHOT_DIR = path.resolve('tests/screenshots');
-
 fs.mkdirSync(SCREENSHOT_DIR, { recursive: true });
 
+function resolveChromePath() {
+  const candidates = [
+    process.env.CHROME_PATH,
+    '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+    '/usr/bin/google-chrome',
+    '/usr/bin/google-chrome-stable',
+    '/usr/bin/chromium-browser',
+    '/usr/bin/chromium',
+  ].filter(Boolean);
+  for (const p of candidates) {
+    if (fs.existsSync(p)) return p;
+  }
+  return undefined;
+}
+
+async function assertLayoutClean(page, label) {
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await page.waitForTimeout(150);
+
+  const report = await page.evaluate(() => {
+    const innerWidth = window.innerWidth;
+    const scrollWidth = document.documentElement.scrollWidth;
+    const clientWidth = document.documentElement.clientWidth;
+
+    const header = document.querySelector('header');
+    const headerRect = header ? header.getBoundingClientRect() : null;
+    const clippedHeaderButtons = [];
+
+    if (header) {
+      for (const btn of Array.from(header.querySelectorAll('button'))) {
+        const style = window.getComputedStyle(btn);
+        if (style.display === 'none' || style.visibility === 'hidden') continue;
+        const r = btn.getBoundingClientRect();
+        if (r.width === 0 || r.height === 0) continue;
+        if (r.left < -1 || r.right > innerWidth + 1) {
+          clippedHeaderButtons.push({
+            text: (btn.innerText || btn.getAttribute('aria-label') || 'button').trim(),
+            left: Math.round(r.left),
+            right: Math.round(r.right),
+            innerWidth,
+          });
+        }
+      }
+    }
+
+    const main = document.querySelector('main');
+    const mainRect = main ? main.getBoundingClientRect() : null;
+    const occludedByHeader =
+      headerRect && mainRect ? mainRect.top < headerRect.bottom - 2 : false;
+
+    return {
+      overflowX: scrollWidth > clientWidth,
+      scrollWidth,
+      clientWidth,
+      clippedHeaderButtons,
+      occludedByHeader,
+      headerBottom: headerRect ? Math.round(headerRect.bottom) : 0,
+      mainTop: mainRect ? Math.round(mainRect.top) : 0,
+    };
+  });
+
+  if (report.overflowX) {
+    throw new Error(
+      `Layout Gate FAILED [${label}]: Horizontal overflow (scrollWidth=${report.scrollWidth} > clientWidth=${report.clientWidth})`
+    );
+  }
+  if (report.clippedHeaderButtons.length > 0) {
+    throw new Error(
+      `Layout Gate FAILED [${label}]: Clipped header buttons: ${JSON.stringify(report.clippedHeaderButtons)}`
+    );
+  }
+  if (report.occludedByHeader) {
+    throw new Error(
+      `Layout Gate FAILED [${label}]: Main content (top=${report.mainTop}) occluded behind sticky header (bottom=${report.headerBottom})`
+    );
+  }
+}
+
 async function run() {
+  const executablePath = resolveChromePath();
   const browser = await chromium.launch({
-    executablePath: CHROME_PATH,
+    ...(executablePath ? { executablePath } : {}),
     headless: true,
+    args: ['--no-sandbox', '--disable-setuid-sandbox'],
   });
 
   const context = await browser.newContext({
-    viewport: { width: 1280, height: 800 }, // Standard Android tablet landscape
+    viewport: { width: 1280, height: 800 },
+  });
+
+  // Gate 1: Spy on browser speechSynthesis.speak — ANY robotic TTS fallback fails the release gate!
+  await context.addInitScript(() => {
+    window.__speechFallbackCalls = [];
+    if ('speechSynthesis' in window && window.speechSynthesis) {
+      const origSpeak = window.speechSynthesis.speak.bind(window.speechSynthesis);
+      window.speechSynthesis.speak = (utterance) => {
+        window.__speechFallbackCalls.push(utterance?.text ?? String(utterance));
+        return origSpeak(utterance);
+      };
+    }
   });
 
   const page = await context.newPage();
@@ -40,7 +133,11 @@ async function run() {
     pageErrors.push(err.message);
   });
   page.on('response', (res) => {
-    if (res.status() >= 400 && !res.url().includes('fonts.googleapis') && !res.url().includes('fonts.gstatic')) {
+    if (
+      res.status() >= 400 &&
+      !res.url().includes('fonts.googleapis') &&
+      !res.url().includes('fonts.gstatic')
+    ) {
       failedRequests.push(`${res.status()} ${res.url()}`);
     }
   });
@@ -48,75 +145,80 @@ async function run() {
   console.log(`1. Loading ${URL} at 1280x800 (Android Tablet Landscape)...`);
   await page.goto(URL, { waitUntil: 'networkidle' });
 
-  // Assert zero Chinese characters in visible DOM text
+  // Zero Chinese characters in visible DOM text
   const bodyText = await page.evaluate(() => document.body.innerText);
   if (/[\u4e00-\u9fff]/.test(bodyText)) {
     throw new Error('Found Chinese characters in rendered DOM!');
   }
 
   // Assert all 8 unit cards rendered & all cover images loaded with naturalWidth > 0
-  const unitButtons = page.locator('main button');
-  const unitCount = await unitButtons.count();
+  const unitCount = await page.locator('main button').count();
   if (unitCount !== 8) {
     throw new Error(`Expected 8 unit cards on bookshelf, got ${unitCount}`);
   }
   await page.waitForTimeout(400);
   const brokenHomeImgs = await page.evaluate(() =>
-    Array.from(document.querySelectorAll('img')).filter((img) => !img.complete || img.naturalWidth === 0).map((i) => i.src)
+    Array.from(document.querySelectorAll('img'))
+      .filter((img) => !img.complete || img.naturalWidth === 0)
+      .map((i) => i.src)
   );
   if (brokenHomeImgs.length > 0) {
     throw new Error(`Broken images on home screen: ${brokenHomeImgs.join(', ')}`);
   }
 
-  // Assert no horizontal overflow on tablet landscape
-  const overflowX = await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth);
-  if (overflowX) {
-    throw new Error('Horizontal overflow detected on Home screen!');
-  }
-
+  await assertLayoutClean(page, 'Home 1280x800');
   await page.screenshot({ path: path.join(SCREENSHOT_DIR, '01_home_8units.png'), fullPage: false });
-  console.log('   ✓ Home bookshelf (8 units) verified & screenshot saved.');
+  console.log('   ✓ Home bookshelf (8 units) + layout gate verified.');
 
-  // 2. Test Blending Board modal
+  // 2. Test RAZ Companion modal (including 'jump' audio — must NOT trigger speechSynthesis!)
+  await page.getByRole('button', { name: /RAZ/i }).click();
+  await page.waitForTimeout(250);
+  await page.getByRole('button', { name: /Today's RAZ Words/i }).click();
+  await page.waitForTimeout(200);
+  await page.getByRole('button', { name: /^jump$/i }).click();
+  await page.waitForTimeout(350);
+  await page.getByRole('button', { name: 'Close' }).click();
+  console.log('   ✓ RAZ Companion + "jump" audio verified (zero fallback).');
+
+  // 3. Test Blending Board & Story Meadow modals
   await page.getByRole('button', { name: /Board/i }).click();
-  await page.waitForTimeout(300);
+  await page.waitForTimeout(250);
   await page.screenshot({ path: path.join(SCREENSHOT_DIR, '02_blending_board.png') });
   await page.getByRole('button', { name: 'Close' }).click();
-  console.log('   ✓ Blending Board verified.');
 
-  // 3. Test Story Meadow modal
   await page.getByRole('button', { name: /Meadow/i }).click();
-  await page.waitForTimeout(300);
+  await page.waitForTimeout(250);
   await page.screenshot({ path: path.join(SCREENSHOT_DIR, '03_story_meadow.png') });
   await page.getByRole('button', { name: 'Close' }).click();
-  console.log('   ✓ Story Meadow verified.');
+  console.log('   ✓ Blending Board & Story Meadow verified.');
 
-  // 3.5 Deep Playthrough of Unit 1 (NO SKIPPING: play Sounds, Blend, Spell, Book -> Unlock Sticker -> Reload Persistence!)
-  console.log('2. Deep interactive playthrough of Unit 1 (The Fat Cat) without skipping...');
+  // 4. Deep Playthrough of Unit 1 (NO SKIPPING Sounds, Blend, Spell, Book + Story Studio Try Next Page!)
+  console.log('2. Deep interactive playthrough of Unit 1 (The Fat Cat)...');
   await page.getByRole('button', { name: /The Fat Cat/i }).click();
   await page.waitForTimeout(300);
+  await assertLayoutClean(page, 'Unit 1 Sounds 1280x800');
 
-  // Stage 1: Pop all 6 shuffled Unit 1 phonemes, testing wrong tap first!
-  // Note: bubbles float continuously (animate-float), so use force: true like a real tap!
+  // Stage 1: Pop all 6 shuffled Unit 1 phonemes
   await page.locator('main button[data-bubble-target="false"]').first().click({ force: true });
   await page.locator('main button[data-bubble-target="false"]').first().click({ force: true });
   for (let r = 0; r < 6; r++) {
     await page.locator('main button[data-bubble-target="true"]').click({ force: true });
     await page.waitForTimeout(1050);
   }
-  console.log('   ✓ Stage 1 (Sound Bubbles): played all 6 rounds & auto-advanced to Slide & Blend!');
+  console.log('   ✓ Stage 1 (Sound Bubbles): played all 6 rounds & auto-advanced!');
 
-  // Stage 2: Verify Decode-First (pictures hidden), tap Blend, pick matching picture 'sat'!
+  // Stage 2: Decode-First -> Blend -> Match 'sat'
+  await assertLayoutClean(page, 'Unit 1 Blend 1280x800');
   await page.locator('main').getByRole('button', { name: /^Blend$/i }).click();
   await page.waitForTimeout(1400);
   await page.locator('main img[alt="sat"]').click();
   await page.waitForTimeout(1350);
-  // Skip remaining 6 blend words to keep E2E snappy
   await page.getByRole('button', { name: /Skip to Sound Boxes/i }).click();
   await page.waitForTimeout(300);
   console.log('   ✓ Stage 2 (Slide & Blend): decoded & matched picture!');
 
-  // Stage 3: Spell first word "sat" in Elkonin Sound Boxes!
+  // Stage 3: Spell "sat" in Sound Boxes
+  await assertLayoutClean(page, 'Unit 1 Sound Boxes 1280x800');
   await page.locator('main').getByRole('button', { name: /^s$/i }).click();
   await page.locator('main').getByRole('button', { name: /^a$/i }).click();
   await page.locator('main').getByRole('button', { name: /^t$/i }).click();
@@ -125,37 +227,53 @@ async function run() {
   await page.waitForTimeout(300);
   console.log('   ✓ Stage 3 (Sound Boxes): spelled "sat" interactively!');
 
-  // Stage 4: Heart Words -> Open Book -> Toggle Sound-Out -> Read all 6 pages -> Finish Book -> Back to Map!
+  // Stage 4: Heart Words -> Open Book -> Rapid Double-Tap Next Page -> Story Studio Try Next Page -> Sticker!
   await page.getByRole('button', { name: /Open My Book/i }).click();
   await page.waitForTimeout(300);
   await page.getByRole('button', { name: /Sound-Out: OFF/i }).click();
   for (let p = 0; p < 5; p++) {
-    await page.getByRole('button', { name: /Next Page/i }).click();
+    const nextBtn = page.getByRole('button', { name: /Next Page/i });
+    // Simulate kid rapid double-tap!
+    await nextBtn.click();
+    await nextBtn.click().catch(() => {});
     await page.waitForTimeout(550);
   }
   await page.getByRole('button', { name: /Finish Book/i }).click();
-  await page.waitForTimeout(600);
-  // Story Studio: switch to Write It tab, then Skip/Collect Sticker
-  await page.getByRole('button', { name: /Write It/i }).click();
+  await page.waitForTimeout(500);
+
+  // Story Studio: solve Page 1 ("A fat cat in a hat.") & click Try Next Page!
+  for (const word of ['A', 'fat', 'cat', 'in', 'a', 'hat.']) {
+    const tile = page.locator('main button:not([disabled])').filter({ hasText: new RegExp(`^${word.replace('.', '\\.')}$`) }).first();
+    await tile.click();
+    await page.waitForTimeout(120);
+  }
+  await page.getByRole('button', { name: /Try Next Page/i }).click();
   await page.waitForTimeout(250);
-  await page.getByRole('button', { name: /Sticker/i }).click();
-  await page.waitForTimeout(600);
+  const studioText = await page.locator('main').innerText();
+  if (!studioText.includes('Page 2 / 6')) {
+    throw new Error(`Story Studio Try Next Page failed! Expected "Page 2 / 6", got: ${studioText.slice(0, 120)}`);
+  }
+
+  await page.getByRole('button', { name: /Write It/i }).click();
+  await page.waitForTimeout(200);
+  await page.getByRole('button', { name: /Collect Sticker!/i }).click();
+  await page.waitForTimeout(500);
   await page.getByRole('button', { name: /Back to Map/i }).click();
   await page.waitForTimeout(300);
 
-  // Assert Meadow shows 1/8 AND persists across full page reload!
+  // Assert Meadow shows 1/8 AND persists across reload
   const meadowText = await page.getByRole('button', { name: /Meadow/i }).innerText();
   if (!meadowText.includes('1/8')) {
-    throw new Error(`Expected Meadow to show 1/8 unlocked after finishing Unit 1, got: ${meadowText}`);
+    throw new Error(`Expected Meadow to show 1/8 unlocked, got: ${meadowText}`);
   }
   await page.reload({ waitUntil: 'networkidle' });
   const meadowAfterReload = await page.getByRole('button', { name: /Meadow/i }).innerText();
   if (!meadowAfterReload.includes('1/8')) {
     throw new Error(`localStorage persistence failed after reload! Got: ${meadowAfterReload}`);
   }
-  console.log('   ✓ Stage 4 (6-Page Book) + Sticker Unlock (1/8) + Reload Persistence verified!');
+  console.log('   ✓ Stage 4 (6-Page Book + Rapid Double-Tap + Story Studio Try Next Page + Sticker Persistence) verified!');
 
-  // 4. Walk through ALL 8 units across all 4 stages (Sounds -> Blend -> Spell -> Book)!
+  // 5. Walk through ALL 8 units across all 4 stages & all 48 storybook pages
   const unitTitles = [
     'The Fat Cat',
     'The Big Pig',
@@ -170,78 +288,93 @@ async function run() {
   for (let u = 0; u < unitTitles.length; u++) {
     const title = unitTitles[u];
     await page.getByRole('button', { name: new RegExp(title, 'i') }).click();
-    await page.waitForTimeout(250);
-
-    // Stage 1: Sounds (skip to Blend)
+    await page.waitForTimeout(200);
     await page.getByRole('button', { name: /Skip to Blend/i }).click();
-    await page.waitForTimeout(250);
+    await page.waitForTimeout(200);
 
-    // Stage 2: Slide & Blend -> tap Blend! -> verify pictures appear!
     await page.locator('main').getByRole('button', { name: /^Blend$/i }).click();
-    await page.waitForTimeout(400);
+    await page.waitForTimeout(350);
     if (title === 'Cake by the Lake') {
       await page.screenshot({ path: path.join(SCREENSHOT_DIR, '04_magic_e_blend.png') });
     }
     await page.getByRole('button', { name: /Skip to Sound Boxes/i }).click();
-    await page.waitForTimeout(250);
+    await page.waitForTimeout(200);
 
-    // Stage 3: Sound Boxes
     if (title === 'Fish on a Ship') {
       await page.screenshot({ path: path.join(SCREENSHOT_DIR, '05_digraph_sound_boxes.png') });
     }
     await page.getByRole('button', { name: /Skip to Story/i }).click();
+    await page.waitForTimeout(200);
+
+    await page.getByRole('button', { name: /Open My Book/i }).click();
     await page.waitForTimeout(250);
 
-    // Stage 4: Heart Words -> Open My Book -> Walk all 6 pages!
-    await page.getByRole('button', { name: /Open My Book/i }).click();
-    await page.waitForTimeout(300);
-
     for (let p = 0; p < 6; p++) {
-      // Check image loaded on this book page
       const broken = await page.evaluate(() =>
-        Array.from(document.querySelectorAll('img')).filter((img) => !img.complete || img.naturalWidth === 0).map((i) => i.src)
+        Array.from(document.querySelectorAll('img'))
+          .filter((img) => !img.complete || img.naturalWidth === 0)
+          .map((i) => i.src)
       );
       if (broken.length > 0) {
         throw new Error(`Broken image in "${title}" page ${p + 1}: ${broken.join(', ')}`);
       }
-
       if (title === 'The Fat Cat' && p === 4) {
         await page.screenshot({ path: path.join(SCREENSHOT_DIR, '06_book_spread_cat_hat_rat.png') });
       }
       if (title === 'Star at the Farm' && p === 5) {
         await page.screenshot({ path: path.join(SCREENSHOT_DIR, '07_book_spread_farm_finale.png') });
       }
-
       if (p < 5) {
         await page.getByRole('button', { name: /Next Page/i }).click();
-        await page.waitForTimeout(550);
+        await page.waitForTimeout(480);
       }
     }
 
-    // Return to Map
     await page.getByRole('button', { name: /Map/i }).click();
     await page.waitForTimeout(200);
     console.log(`   ✓ Unit ${u + 1} (${title}): all 4 stages & all 6 storybook pages verified!`);
   }
 
-  // 5. Multi-viewport mobile overflow check (390x844 phone portrait + 844x390 phone landscape)
+  // 6. Multi-Viewport Layout Geometry Gate (390x844 phone portrait + 1024x768 tablet narrow)
+  console.log('3. Running multi-viewport layout geometry checks (390x844, 1024x768)...');
   for (const vp of [
     { name: 'phone-portrait', width: 390, height: 844 },
-    { name: 'phone-landscape', width: 844, height: 390 },
+    { name: 'tablet-narrow', width: 1024, height: 768 },
   ]) {
     await page.setViewportSize({ width: vp.width, height: vp.height });
     await page.waitForTimeout(250);
-    const overflow = await page.evaluate(
-      () => document.documentElement.scrollWidth > document.documentElement.clientWidth
-    );
-    if (overflow) {
-      throw new Error(`Horizontal overflow detected on ${vp.name} (${vp.width}x${vp.height})!`);
+    await assertLayoutClean(page, `Home ${vp.name}`);
+
+    // Enter Unit 1 and check Sounds, Blend, and Sound Boxes geometry!
+    await page.getByRole('button', { name: /The Fat Cat/i }).click();
+    await page.waitForTimeout(250);
+    await assertLayoutClean(page, `Sounds ${vp.name}`);
+
+    await page.getByRole('button', { name: /Skip to Blend/i }).click();
+    await page.waitForTimeout(250);
+    await assertLayoutClean(page, `Blend ${vp.name}`);
+
+    await page.getByRole('button', { name: /Skip to Sound Boxes/i }).click();
+    await page.waitForTimeout(250);
+    await assertLayoutClean(page, `SoundBoxes ${vp.name}`);
+
+    if (vp.name === 'phone-portrait') {
+      await page.screenshot({ path: path.join(SCREENSHOT_DIR, '08_mobile_390_sound_boxes.png') });
     }
-    console.log(`   ✓ Viewport ${vp.name} (${vp.width}x${vp.height}): 0 horizontal overflow!`);
+
+    await page.getByRole('button', { name: /Map/i }).click();
+    await page.waitForTimeout(200);
+    console.log(`   ✓ Viewport ${vp.name} (${vp.width}x${vp.height}): Home + Sounds + Blend + SoundBoxes clean!`);
   }
+
+  // Check Gate 1: Zero speechSynthesis robotic fallback
+  const fallbackCalls = await page.evaluate(() => window.__speechFallbackCalls || []);
 
   await browser.close();
 
+  if (fallbackCalls.length > 0) {
+    throw new Error(`Robotic speechSynthesis fallback triggered for: ${JSON.stringify(fallbackCalls)}`);
+  }
   if (consoleErrors.length > 0) {
     throw new Error(`Console errors detected:\n${consoleErrors.join('\n')}`);
   }
@@ -252,10 +385,12 @@ async function run() {
     throw new Error(`Failed network requests:\n${failedRequests.join('\n')}`);
   }
 
-  console.log('\nALL E2E ASSERTIONS PASSED: 8 units, 32 stages, 48 storybook pages, 0 console errors, 0 404s, 0 broken images!');
+  console.log(
+    '\nALL RELEASE GATES PASSED: 8 units, 32 stages, 48 pages, RAZ + Story Studio, multi-viewport geometry, 0 robotic fallbacks, 0 errors, 0 404s!'
+  );
 }
 
 run().catch((err) => {
-  console.error('\nE2E TEST FAILED:', err.message);
+  console.error('\nRELEASE GATE E2E FAILED:', err.message);
   process.exit(1);
 });
