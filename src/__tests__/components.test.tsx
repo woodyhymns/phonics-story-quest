@@ -241,6 +241,16 @@ describe('Core Phonics Interactive Components (UT)', () => {
     expect(screen.getByText('1st Grade Challenge')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /Missing Word/i }));
     expect(screen.getByText(/Tap the word that makes sense!/i)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+
+    // Open Reader Profile modal -> add new reader "Emma" -> verify personalized greeting
+    fireEvent.click(screen.getByRole('button', { name: /Reader Profile/i }));
+    expect(screen.getByText('Who Is Reading Today?')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Add Reader/i }));
+    fireEvent.change(screen.getByLabelText(/Reader Name/i), { target: { value: 'Emma' } });
+    fireEvent.click(screen.getByRole('button', { name: /Save Reader/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Done/i }));
+    expect(screen.getByText(/Hi, Emma! Choose Your Story/i)).toBeInTheDocument();
   });
 
   it('App: skipping does not award unearned stars; completing preserves tappedWords & shows Continue', async () => {

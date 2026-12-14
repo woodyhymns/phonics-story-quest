@@ -21,6 +21,7 @@ import { Illustration } from './Illustrations';
 import { playPopSfx, playWord, playSuccessSfx } from '../utils/audio';
 
 interface Props {
+  readerName?: string;
   unlockedStickers: string[];
   meadowGear: Record<string, string>; // stickerId -> accessoryId
   onEquipAccessory: (stickerId: string, accessoryId: string | null) => void;
@@ -62,6 +63,7 @@ export function AccessoryIcon({
 }
 
 export const StickerAlbum: React.FC<Props> = ({
+  readerName,
   unlockedStickers,
   meadowGear,
   onEquipAccessory,
@@ -104,7 +106,9 @@ export const StickerAlbum: React.FC<Props> = ({
             <Star className="w-7 h-7 text-[#E6A93B] fill-[#E6A93B]" />
             <div>
               <h3 className="text-2xl font-display font-bold text-[#3D322A]">
-                My Story Meadow
+                {readerName && readerName !== 'Reader'
+                  ? `${readerName}'s Story Meadow`
+                  : 'My Story Meadow'}
               </h3>
               <p className="text-xs font-semibold text-[#8A7B6E]">
                 {unlockedAccessories.length > 0

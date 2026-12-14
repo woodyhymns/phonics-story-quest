@@ -43,6 +43,7 @@ const TIMINGS = timingsData as unknown as Record<string, [number, number][]>;
 
 interface Props {
   unit: PhonicsUnit;
+  readerName?: string;
   onComplete: () => void;
   onNextUnit?: () => void;
   onSkip?: () => void;
@@ -52,6 +53,7 @@ interface Props {
 
 export const MiniBook: React.FC<Props> = ({
   unit,
+  readerName,
   onComplete,
   onNextUnit,
   onSkip,
@@ -601,7 +603,11 @@ export const MiniBook: React.FC<Props> = ({
               : `${Object.keys(visitedPages).length} / ${unit.story.length} Pages Read`}
           </span>
           <h2 className="text-3xl sm:text-4xl font-display font-bold text-[#3D322A]">
-            {readAllPages ? `You read "${unit.title}"!` : `Keep exploring "${unit.title}"!`}
+            {readAllPages
+              ? readerName && readerName !== 'Reader'
+                ? `Way to go, ${readerName}! You read "${unit.title}"!`
+                : `You read "${unit.title}"!`
+              : `Keep exploring "${unit.title}"!`}
           </h2>
           <div className="w-44 h-44 rounded-3xl bg-[#FAF5EC] border-2 border-[#EAE0D0] flex items-center justify-center animate-float my-2 p-2 overflow-hidden">
             {readAllPages && !giftOpened ? (

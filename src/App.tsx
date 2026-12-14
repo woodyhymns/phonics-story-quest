@@ -28,6 +28,13 @@ import { FeedbackModal } from './components/FeedbackModal';
 import { PracticeWordsModal } from './components/PracticeWordsModal';
 import { RazCompanionModal } from './components/RazCompanionModal';
 import { ChallengeModal } from './components/ChallengeModal';
+import { ProfileModal } from './components/ProfileModal';
+import {
+  loadProfilesStore,
+  saveProfilesStore,
+  getProgressStorageKey,
+  ProfilesStore,
+} from './data/profiles';
 import { stopCurrentSpeech, playPopSfx, prefetchUnitAudio } from './utils/audio';
 
 type Stage = 0 | 1 | 2 | 3;
@@ -38,8 +45,6 @@ interface ProgressState {
   tappedWords?: string[];
   meadowGear?: Record<string, string>;
 }
-
-const STORAGE_KEY = 'phonics_adventure_progress_v1';
 
 const STAGE_ITEMS = [
   { id: 0 as Stage, name: 'Sounds', Icon: Volume2 },
@@ -61,9 +66,9 @@ const UNIT_ACCENTS: Record<string, { badge: string; btn: string }> = {
   'unit-10': { badge: 'bg-[#598769]', btn: 'bg-[#598769]' },
 };
 
-function loadProgress(): ProgressState {
+function loadProgress(profileId: string): ProgressState {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
+    const raw = localStorage.getItem(getProgressStorageKey(profileId));
     if (raw) {
       const parsed = JSON.parse(raw);
       if (parsed && typeof parsed === 'object') {
@@ -74,17 +79,28 @@ function loadProgress(): ProgressState {
               : {},
           stickers: Array.isArray(parsed.stickers) ? parsed.stickers : [],
           tappedWords: Array.isArray(parsed.tappedWords) ? parsed.tappedWords : [],
+          meadowGear:
+            parsed.meadowGear && typeof parsed.meadowGear === 'object'
+              ? parsed.meadowGear
+              : {},
         };
       }
     }
   } catch {
     // ignore
   }
-  return { completedStages: {}, stickers: [], tappedWords: [] };
+  return { completedStages: {}, stickers: [], tappedWords: [], meadowGear: {} };
 }
 
 export function App() {
-  const [progress, setProgress] = useState<ProgressState>(loadProgress);
+  const [profilesStore, setProfilesStore] = useState<ProfilesStore>(loadProfilesStore);
+  const activeProfile =
+    profilesStore.profiles.find((p) => p.id === profilesStore.activeId) ??
+    profilesStore.profiles[0];
+
+  const [progress, setProgress] = useState<ProgressState>(() =>
+    loadProgress(activeProfile.id)
+  );
   const [activeUnit, setActiveUnit] = useState<PhonicsUnit | null>(null);
   const [stage, setStage] = useState<Stage>(0);
   const [showParentModal, setShowParentModal] = useState(false);
@@ -94,14 +110,66 @@ export function App() {
   const [showPracticeWords, setShowPracticeWords] = useState(false);
   const [showRaz, setShowRaz] = useState(false);
   const [showChallenge, setShowChallenge] = useState(false);
+  const [showProfiles, setShowProfiles] = useState(false);
+
+  useEffect(() => {
+    saveProfilesStore(profilesStore);
+  }, [profilesStore]);
 
   useEffect(() => {
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(progress));
+      localStorage.setItem(
+        getProgressStorageKey(activeProfile.id),
+        JSON.stringify(progress)
+      );
     } catch {
       // ignore
     }
-  }, [progress]);
+  }, [progress, activeProfile.id]);
+
+  const handleSelectProfile = (id: string) => {
+    if (id === activeProfile.id) return;
+    stopCurrentSpeech();
+    setActiveUnit(null);
+    setProfilesStore((prev) => ({ ...prev, activeId: id }));
+    setProgress(loadProgress(id));
+  };
+
+  const handleCreateProfile = (name: string, avatar: string) => {
+    const id = `p-${Date.now()}`;
+    const newProfile = { id, name, avatar };
+    stopCurrentSpeech();
+    setActiveUnit(null);
+    setProfilesStore((prev) => ({
+      activeId: id,
+      profiles: [...prev.profiles, newProfile],
+    }));
+    setProgress({ completedStages: {}, stickers: [], tappedWords: [], meadowGear: {} });
+  };
+
+  const handleUpdateProfile = (id: string, name: string, avatar: string) => {
+    setProfilesStore((prev) => ({
+      ...prev,
+      profiles: prev.profiles.map((p) => (p.id === id ? { ...p, name, avatar } : p)),
+    }));
+  };
+
+  const handleDeleteProfile = (id: string) => {
+    if (profilesStore.profiles.length <= 1) return;
+    try {
+      localStorage.removeItem(getProgressStorageKey(id));
+    } catch {
+      // ignore
+    }
+    const remaining = profilesStore.profiles.filter((p) => p.id !== id);
+    const nextActive =
+      profilesStore.activeId === id ? remaining[0].id : profilesStore.activeId;
+    setProfilesStore({ activeId: nextActive, profiles: remaining });
+    if (profilesStore.activeId === id) {
+      setActiveUnit(null);
+      setProgress(loadProgress(nextActive));
+    }
+  };
 
   const totalStars = Object.values(progress.completedStages).reduce(
     (sum, arr) => sum + arr.length,
@@ -153,10 +221,11 @@ export function App() {
       else if (showPracticeWords) setShowPracticeWords(false);
       else if (showRaz) setShowRaz(false);
       else if (showChallenge) setShowChallenge(false);
+      else if (showProfiles) setShowProfiles(false);
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [showParentModal, showStickers, showBlendingBoard, showFeedback, showPracticeWords, showRaz, showChallenge]);
+  }, [showParentModal, showStickers, showBlendingBoard, showFeedback, showPracticeWords, showRaz, showChallenge, showProfiles]);
 
   useEffect(() => {
     const onPopState = () => {
@@ -298,6 +367,21 @@ export function App() {
             <button
               onClick={() => {
                 stopCurrentSpeech();
+                setShowProfiles(true);
+              }}
+              className="wood-btn bg-[#FFFDF9] hover:bg-[#FAF5EC] text-[#3D322A] font-display font-bold pl-1.5 pr-2.5 py-1 rounded-2xl border border-[#EAE0D0] flex items-center gap-1.5 cursor-pointer text-xs sm:text-sm"
+              title="Switch Reader Profile"
+              aria-label="Reader Profile"
+            >
+              <div className="w-6 h-6 rounded-xl overflow-hidden border border-[#EAE0D0] shrink-0">
+                <Illustration name={activeProfile.avatar} className="w-full h-full" />
+              </div>
+              <span className="max-w-20 truncate">{activeProfile.name}</span>
+            </button>
+
+            <button
+              onClick={() => {
+                stopCurrentSpeech();
                 setShowRaz(true);
               }}
               className="wood-btn bg-[#E8F3EC] hover:bg-[#D6EAD9] text-[#4C7A5C] font-display font-bold px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-2xl flex items-center gap-1.5 cursor-pointer text-xs sm:text-sm"
@@ -402,7 +486,9 @@ export function App() {
                 10 Illustrated Storybooks · CVC to Non-Fiction RAZ G/H
               </div>
               <h2 className="text-3xl sm:text-4xl font-display font-bold text-[#3D322A]">
-                Choose Your Story
+                {activeProfile.name !== 'Reader'
+                  ? `Hi, ${activeProfile.name}! Choose Your Story`
+                  : 'Choose Your Story'}
               </h2>
             </div>
 
@@ -517,6 +603,7 @@ export function App() {
               <MiniBook
                 key={`${activeUnit.id}-3`}
                 unit={activeUnit}
+                readerName={activeProfile.name}
                 onUnlockSticker={() => markStageDone(activeUnit.id, 3, activeUnit.stickerId)}
                 onComplete={() => handleStageComplete(3)}
                 onNextUnit={
@@ -546,6 +633,7 @@ export function App() {
       )}
       {showStickers && (
         <StickerAlbum
+          readerName={activeProfile.name}
           unlockedStickers={progress.stickers}
           meadowGear={progress.meadowGear ?? {}}
           onEquipAccessory={handleEquipAccessory}
@@ -574,6 +662,17 @@ export function App() {
       )}
       {showChallenge && (
         <ChallengeModal onClose={() => setShowChallenge(false)} />
+      )}
+      {showProfiles && (
+        <ProfileModal
+          profiles={profilesStore.profiles}
+          activeId={activeProfile.id}
+          onSelect={handleSelectProfile}
+          onCreate={handleCreateProfile}
+          onUpdate={handleUpdateProfile}
+          onDelete={handleDeleteProfile}
+          onClose={() => setShowProfiles(false)}
+        />
       )}
     </div>
   );
