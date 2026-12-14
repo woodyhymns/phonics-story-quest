@@ -149,15 +149,16 @@ export function App() {
   return (
     <div className="min-h-screen flex flex-col">
       {/* Top Navigation Bar */}
-      <header className="w-full px-4 sm:px-6 py-3 flex items-center justify-between bg-[#FFFDF9]/85 backdrop-blur-md border-b border-[#EAE0D0] sticky top-0 z-30">
-        <div className="flex items-center gap-3">
+      <header className="w-full px-2.5 sm:px-6 py-2.5 sm:py-3 flex items-center justify-between gap-2 bg-[#FFFDF9]/90 backdrop-blur-md border-b border-[#EAE0D0] sticky top-0 z-30">
+        <div className="flex items-center gap-2 shrink-0">
           {activeUnit ? (
             <button
               onClick={handleGoHome}
-              className="wood-btn bg-[#F3ECE0] hover:bg-[#EAE0D0] text-[#5C4E43] font-display font-bold px-4 py-2 rounded-2xl flex items-center gap-2 cursor-pointer"
+              className="wood-btn bg-[#F3ECE0] hover:bg-[#EAE0D0] text-[#5C4E43] font-display font-bold px-3 sm:px-4 py-2 rounded-2xl flex items-center gap-1.5 cursor-pointer"
+              aria-label="Map"
             >
               <Home className="w-5 h-5" />
-              Map
+              <span className="hidden sm:inline">Map</span>
             </button>
           ) : (
             <div className="flex items-center gap-3">
@@ -206,13 +207,13 @@ export function App() {
         )}
 
         {/* Right Controls */}
-        <div className="flex items-center gap-2 sm:gap-2.5">
+        <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
           <button
             onClick={() => {
               stopCurrentSpeech();
               setShowPracticeWords(true);
             }}
-            className="wood-btn bg-[#FAF5EC] hover:bg-[#F3ECE0] text-[#5C4E43] font-display font-bold px-3 py-2 rounded-2xl border border-[#EAE0D0] flex items-center gap-1.5 cursor-pointer text-sm"
+            className="wood-btn bg-[#FAF5EC] hover:bg-[#F3ECE0] text-[#5C4E43] font-display font-bold px-2.5 sm:px-3 py-2 rounded-2xl border border-[#EAE0D0] flex items-center gap-1.5 cursor-pointer text-sm"
             title="My Practice Words"
           >
             <BookMarked className="w-4 h-4 text-[#6395B8]" />
@@ -229,21 +230,21 @@ export function App() {
               stopCurrentSpeech();
               setShowBlendingBoard(true);
             }}
-            className="wood-btn bg-[#EBF3F8] hover:bg-[#DCEAF4] text-[#446D8A] font-display font-bold px-3.5 py-2 rounded-2xl flex items-center gap-1.5 cursor-pointer text-sm"
+            className="wood-btn bg-[#EBF3F8] hover:bg-[#DCEAF4] text-[#446D8A] font-display font-bold px-2.5 sm:px-3.5 py-2 rounded-2xl flex items-center gap-1.5 cursor-pointer text-sm"
             title="Blending Board"
           >
             <Layers className="w-4 h-4" />
             <span className="hidden sm:inline">Board</span>
           </button>
 
-          <div className="flex items-center gap-1.5 bg-[#FAF0DC] px-3.5 py-2 rounded-2xl border border-[#EED9B0]">
+          <div className="flex items-center gap-1 bg-[#FAF0DC] px-2.5 sm:px-3.5 py-2 rounded-2xl border border-[#EED9B0]">
             <Star className="w-4 h-4 text-[#E6A93B] fill-[#E6A93B]" />
             <span className="font-display font-bold text-[#8A611C] text-sm">{totalStars}</span>
           </div>
 
           <button
             onClick={() => setShowStickers(true)}
-            className="wood-btn bg-[#FBF0F2] hover:bg-[#F5E0E4] text-[#B85A69] font-display font-bold px-3.5 py-2 rounded-2xl flex items-center gap-1.5 cursor-pointer text-sm"
+            className="wood-btn bg-[#FBF0F2] hover:bg-[#F5E0E4] text-[#B85A69] font-display font-bold px-2.5 sm:px-3.5 py-2 rounded-2xl flex items-center gap-1.5 cursor-pointer text-sm"
           >
             <Award className="w-4 h-4" />
             <span className="hidden sm:inline">Meadow</span>
@@ -254,7 +255,7 @@ export function App() {
 
           <button
             onClick={() => setShowParentModal(true)}
-            className="bg-[#F3ECE0] hover:bg-[#EAE0D0] text-[#6E6054] font-display font-bold px-3 py-2 rounded-2xl flex items-center gap-1.5 text-sm cursor-pointer"
+            className="bg-[#F3ECE0] hover:bg-[#EAE0D0] text-[#6E6054] font-display font-bold px-2.5 sm:px-3 py-2 rounded-2xl flex items-center gap-1.5 text-sm cursor-pointer"
             title="Parent Guide"
           >
             <BookHeart className="w-4 h-4 text-[#D97757]" />
@@ -263,7 +264,7 @@ export function App() {
 
           <button
             onClick={() => setShowFeedback(true)}
-            className="bg-[#F3ECE0] hover:bg-[#EAE0D0] text-[#6E6054] font-display font-bold px-3 py-2 rounded-2xl flex items-center gap-1.5 text-sm cursor-pointer"
+            className="bg-[#F3ECE0] hover:bg-[#EAE0D0] text-[#6E6054] font-display font-bold px-2.5 sm:px-3 py-2 rounded-2xl flex items-center gap-1.5 text-sm cursor-pointer"
             title="Share Feedback"
             aria-label="Feedback"
           >
