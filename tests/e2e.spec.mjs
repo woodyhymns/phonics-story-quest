@@ -96,16 +96,12 @@ async function run() {
   await page.getByRole('button', { name: /The Fat Cat/i }).click();
   await page.waitForTimeout(300);
 
-  // Stage 1: Pop all 6 Unit 1 phonemes in order (a, s, m, f, r, t), testing wrong tap first!
+  // Stage 1: Pop all 6 shuffled Unit 1 phonemes, testing wrong tap first!
   // Note: bubbles float continuously (animate-float), so use force: true like a real tap!
-  await page.locator('main').getByRole('button', { name: /^s$/i }).click({ force: true });
-  await page.locator('main').getByRole('button', { name: /^s$/i }).click({ force: true });
-  const u1Phonemes = ['a', 's', 'm', 'f', 'r', 't'];
-  for (const ph of u1Phonemes) {
-    const btn = ph === 'a'
-      ? page.locator('main').getByRole('button', { name: /a\s*vowel/i })
-      : page.locator('main').getByRole('button', { name: new RegExp(`^${ph}$`, 'i') });
-    await btn.click({ force: true });
+  await page.locator('main button[data-bubble-target="false"]').first().click({ force: true });
+  await page.locator('main button[data-bubble-target="false"]').first().click({ force: true });
+  for (let r = 0; r < 6; r++) {
+    await page.locator('main button[data-bubble-target="true"]').click({ force: true });
     await page.waitForTimeout(1050);
   }
   console.log('   ✓ Stage 1 (Sound Bubbles): played all 6 rounds & auto-advanced to Slide & Blend!');

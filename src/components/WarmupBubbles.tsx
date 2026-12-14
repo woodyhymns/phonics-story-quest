@@ -1,6 +1,6 @@
-import React, { useEffect, useState, useCallback, useRef } from 'react';
+import React, { useEffect, useState, useCallback, useRef, useMemo } from 'react';
 import { Volume2, Sparkles, ArrowRight } from 'lucide-react';
-import { PhonicsUnit } from '../data/units';
+import { PhonicsUnit, PhonemeInfo } from '../data/units';
 import {
   playPhoneme,
   playPrompt,
@@ -14,7 +14,6 @@ interface Props {
   onComplete: () => void;
 }
 
-// Organic Pok Pok / Montessori muted gouache palette
 const BUBBLE_COLORS = [
   'bg-[#D87A88] border-[#ECC1C8]',
   'bg-[#6395B8] border-[#B6D0E2]',
@@ -24,15 +23,42 @@ const BUBBLE_COLORS = [
   'bg-[#E6A93B] border-[#F5DCA8]',
 ];
 
+function shuffleArray<T>(items: T[]): T[] {
+  const arr = [...items];
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+  }
+  return arr;
+}
+
+function buildShuffledOrders(phonemes: PhonemeInfo[]) {
+  const displayBubbles = shuffleArray(phonemes);
+  let questionOrder = shuffleArray(phonemes);
+  // Guarantee question order is NEVER identical to left-to-right display order!
+  if (
+    phonemes.length > 1 &&
+    questionOrder.every((p, i) => p.letter === displayBubbles[i].letter)
+  ) {
+    questionOrder = [...questionOrder.slice(1), questionOrder[0]];
+  }
+  return { displayBubbles, questionOrder };
+}
+
 export const WarmupBubbles: React.FC<Props> = ({ unit, onComplete }) => {
+  const { displayBubbles, questionOrder } = useMemo(
+    () => buildShuffledOrders(unit.phonemes),
+    [unit.phonemes]
+  );
+
   const [round, setRound] = useState(0);
   const [popped, setPopped] = useState(false);
   const [wrongLetter, setWrongLetter] = useState<string | null>(null);
   const [misses, setMisses] = useState(0);
   const introPlayedRef = useRef(false);
 
-  const totalRounds = unit.phonemes.length;
-  const target = unit.phonemes[round];
+  const totalRounds = questionOrder.length;
+  const target = questionOrder[round];
 
   const speakTarget = useCallback(() => {
     if (target) {
@@ -98,7 +124,7 @@ export const WarmupBubbles: React.FC<Props> = ({ unit, onComplete }) => {
           </button>
           <div>
             <p className="text-[#3D322A] font-display font-bold text-lg sm:text-xl">
-              Pop the matching sound
+              Listen & pop the matching sound
             </p>
             <p className="text-[#8A7B6E] text-sm font-semibold">
               Tap Listen anytime to hear it again
@@ -113,9 +139,9 @@ export const WarmupBubbles: React.FC<Props> = ({ unit, onComplete }) => {
         </div>
       </div>
 
-      {/* Bubbles Grid */}
+      {/* Shuffled Bubbles Grid */}
       <div className="grid grid-cols-3 gap-6 sm:gap-9 my-6 w-full max-w-2xl">
-        {unit.phonemes.map((p, idx) => {
+        {displayBubbles.map((p, idx) => {
           const isTarget = p.letter === target.letter;
           const isHinted = misses >= 2 && isTarget;
           const isWrong = wrongLetter === p.letter;
@@ -124,9 +150,10 @@ export const WarmupBubbles: React.FC<Props> = ({ unit, onComplete }) => {
           return (
             <button
               key={p.letter}
+              data-bubble-target={isTarget ? 'true' : 'false'}
               onClick={() => handlePick(p.letter)}
               style={{ animationDelay: `${idx * 0.25}s` }}
-              className={`relative aspect-square max-h-36 mx-auto w-full max-w-36 rounded-full border-4 text-[#FFFDF9] font-display font-bold text-6xl flex flex-col items-center justify-center cursor-pointer transition-transform active:scale-90 wood-btn ${
+              className={`relative aspect-square max-h-36 mx-auto w-full max-w-36 rounded-full border-4 text-[#FFFDF9] font-literacy font-bold flex flex-col items-center justify-center cursor-pointer transition-transform active:scale-90 wood-btn ${
                 BUBBLE_COLORS[idx % BUBBLE_COLORS.length]
               } ${isPoppedTarget ? 'scale-125 opacity-0 transition-all duration-500' : 'animate-float'} ${
                 isWrong ? 'animate-shake' : ''

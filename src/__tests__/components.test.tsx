@@ -37,17 +37,20 @@ describe('Core Phonics Interactive Components (UT)', () => {
     vi.clearAllMocks();
   });
 
-  it('WarmupBubbles: shows 6 bubbles, triggers hint glow after 2 misses, and allows skip', () => {
+  it('WarmupBubbles: shuffles bubbles & questions, triggers hint glow after 2 misses, and allows skip', () => {
     const onComplete = vi.fn();
-    render(<WarmupBubbles unit={UNITS[0]} onComplete={onComplete} />);
+    const { container } = render(<WarmupBubbles unit={UNITS[0]} onComplete={onComplete} />);
 
-    // First target in Unit 1 is 'a'
-    const wrongBtn = screen.getByRole('button', { name: /^s$/i });
+    // Pick a wrong bubble dynamically (since order is shuffled!)
+    const wrongBtn = container.querySelector('button[data-bubble-target="false"]') as HTMLElement;
+    const targetBtn = container.querySelector('button[data-bubble-target="true"]') as HTMLElement;
+    expect(wrongBtn).toBeTruthy();
+    expect(targetBtn).toBeTruthy();
+
     fireEvent.click(wrongBtn);
     fireEvent.click(wrongBtn);
 
-    // After 2 misses, target bubble 'a' gets animate-hint-glow
-    const targetBtn = screen.getByRole('button', { name: /a/i });
+    // After 2 misses, target bubble gets animate-hint-glow
     expect(targetBtn.className).toContain('animate-hint-glow');
 
     // Skip button completes stage
