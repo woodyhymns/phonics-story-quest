@@ -338,6 +338,10 @@ async function run() {
     await page.waitForTimeout(250);
 
     for (let p = 0; p < 6; p++) {
+      await page.waitForFunction(
+        () => Array.from(document.querySelectorAll('img')).every((img) => img.complete && img.naturalWidth > 0),
+        { timeout: 5000 }
+      ).catch(() => {});
       const broken = await page.evaluate(() =>
         Array.from(document.querySelectorAll('img'))
           .filter((img) => !img.complete || img.naturalWidth === 0)
