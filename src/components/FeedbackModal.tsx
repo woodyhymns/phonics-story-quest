@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import {
   X,
   MessageSquareHeart,
@@ -7,8 +7,43 @@ import {
   Copy,
   Check,
   ExternalLink,
+  Mic,
+  Square,
 } from 'lucide-react';
 import { PhonicsUnit } from '../data/units';
+
+interface SpeechRecognitionEventLike {
+  resultIndex: number;
+  results: {
+    length: number;
+    [index: number]: {
+      isFinal: boolean;
+      0: { transcript: string };
+    };
+  };
+}
+
+interface SpeechRecognitionLike {
+  lang: string;
+  continuous: boolean;
+  interimResults: boolean;
+  onresult: ((e: SpeechRecognitionEventLike) => void) | null;
+  onend: (() => void) | null;
+  onerror: (() => void) | null;
+  start: () => void;
+  stop: () => void;
+}
+
+type SpeechRecognitionCtor = new () => SpeechRecognitionLike;
+
+function getSpeechRecognitionCtor(): SpeechRecognitionCtor | null {
+  if (typeof window === 'undefined') return null;
+  const w = window as unknown as {
+    SpeechRecognition?: SpeechRecognitionCtor;
+    webkitSpeechRecognition?: SpeechRecognitionCtor;
+  };
+  return w.SpeechRecognition ?? w.webkitSpeechRecognition ?? null;
+}
 
 interface Props {
   unit: PhonicsUnit | null;
@@ -49,6 +84,68 @@ export const FeedbackModal: React.FC<Props> = ({ unit, stageName, onClose }) => 
   const [submitted, setSubmitted] = useState(false);
   const [copied, setCopied] = useState(false);
   const [history, setHistory] = useState<SavedFeedback[]>(loadHistory);
+  const [isListening, setIsListening] = useState(false);
+  const [speechLang, setSpeechLang] = useState<'en-US' | 'zh-CN'>('en-US');
+  const [interimText, setInterimText] = useState('');
+  const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
+  const speechSupported = Boolean(getSpeechRecognitionCtor());
+
+  useEffect(() => {
+    return () => {
+      recognitionRef.current?.stop();
+    };
+  }, []);
+
+  const handleToggleSpeech = () => {
+    if (isListening) {
+      recognitionRef.current?.stop();
+      setIsListening(false);
+      setInterimText('');
+      return;
+    }
+
+    const Ctor = getSpeechRecognitionCtor();
+    if (!Ctor) return;
+
+    try {
+      const rec = new Ctor();
+      rec.lang = speechLang;
+      rec.continuous = true;
+      rec.interimResults = true;
+
+      rec.onresult = (event) => {
+        let finalChunk = '';
+        let interimChunk = '';
+        for (let i = event.resultIndex; i < event.results.length; i++) {
+          const t = event.results[i][0]?.transcript ?? '';
+          if (event.results[i].isFinal) {
+            finalChunk += t;
+          } else {
+            interimChunk += t;
+          }
+        }
+        if (finalChunk.trim()) {
+          setMessage((prev) => (prev ? `${prev} ${finalChunk.trim()}` : finalChunk.trim()));
+        }
+        setInterimText(interimChunk);
+      };
+
+      rec.onend = () => {
+        setIsListening(false);
+        setInterimText('');
+      };
+      rec.onerror = () => {
+        setIsListening(false);
+        setInterimText('');
+      };
+
+      recognitionRef.current = rec;
+      rec.start();
+      setIsListening(true);
+    } catch {
+      setIsListening(false);
+    }
+  };
 
   const contextLabel = unit
     ? `Unit ${unit.number}: ${unit.title}${stageName ? ` (${stageName})` : ''}`
@@ -216,20 +313,62 @@ export const FeedbackModal: React.FC<Props> = ({ unit, stageName, onClose }) => 
               </div>
             </div>
 
-            {/* Message Input */}
+            {/* Message Input + Voice-to-Text */}
             <div>
-              <label
-                htmlFor="feedback-message"
-                className="block text-xs font-display font-bold text-[#6E6054] mb-1.5"
-              >
-                Your suggestion or idea
-              </label>
+              <div className="flex items-center justify-between mb-1.5">
+                <label
+                  htmlFor="feedback-message"
+                  className="block text-xs font-display font-bold text-[#6E6054]"
+                >
+                  Your suggestion or idea
+                </label>
+
+                {speechSupported && (
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => setSpeechLang((l) => (l === 'en-US' ? 'zh-CN' : 'en-US'))}
+                      disabled={isListening}
+                      className="px-2.5 py-1 rounded-xl bg-[#F3ECE0] text-[#6E6054] font-display font-bold text-[11px] border border-[#EAE0D0] disabled:opacity-50 cursor-pointer"
+                      title="Switch voice language"
+                    >
+                      {speechLang === 'en-US' ? 'EN' : 'ZH'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleToggleSpeech}
+                      className={`px-3 py-1 rounded-xl font-display font-bold text-xs flex items-center gap-1.5 cursor-pointer transition-all ${
+                        isListening
+                          ? 'bg-[#D85A6A] text-white animate-pulse'
+                          : 'bg-[#EBF3F8] hover:bg-[#DCEAF4] text-[#446D8A]'
+                      }`}
+                    >
+                      {isListening ? (
+                        <>
+                          <Square className="w-3 h-3 fill-white" />
+                          Stop
+                        </>
+                      ) : (
+                        <>
+                          <Mic className="w-3.5 h-3.5" />
+                          Speak
+                        </>
+                      )}
+                    </button>
+                  </div>
+                )}
+              </div>
+
               <textarea
                 id="feedback-message"
                 rows={3}
-                value={message}
+                value={interimText ? (message ? `${message} ${interimText}` : interimText) : message}
                 onChange={(e) => setMessage(e.target.value)}
-                placeholder="e.g. A unicorn story, slower blending speed, or a word that sounded off..."
+                placeholder={
+                  isListening
+                    ? 'Listening... speak your idea!'
+                    : 'Tap Speak or type an idea (e.g. a unicorn story!)'
+                }
                 className="w-full rounded-2xl bg-[#FAF5EC] border-2 border-[#EAE0D0] focus:border-[#D97757] focus:outline-none p-3.5 text-sm font-semibold text-[#3D322A] placeholder:text-[#B0A293] resize-none select-text"
               />
             </div>
