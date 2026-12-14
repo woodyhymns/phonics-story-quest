@@ -41,6 +41,24 @@ describe('Curriculum & Asset Invariants (Property Tests)', () => {
     }
   });
 
+  it('every storybook page tokens join 100% exactly to page.sentence & cvc letters match cleanWord', () => {
+    for (const unit of UNITS) {
+      for (const page of unit.story) {
+        const joined = page.tokens.map((t) => t.text).join(' ');
+        expect(joined, `Token mismatch in ${page.id}`).toBe(page.sentence);
+        for (const tok of page.tokens) {
+          expect(tok.cleanWord).toBe(tok.text.toLowerCase().replace(/[^a-z]/g, ''));
+          if (tok.type === 'cvc' && tok.letters) {
+            expect(tok.letters.join(''), `Letters mismatch in ${page.id}:${tok.text}`).toBe(tok.cleanWord);
+            if (tok.soundKeys) {
+              expect(tok.soundKeys.length).toBe(tok.letters.length);
+            }
+          }
+        }
+      }
+    }
+  });
+
   it('every phoneme, word, sentence, and prompt audio file exists on disk', () => {
     const missing: string[] = [];
 

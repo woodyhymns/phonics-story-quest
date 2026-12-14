@@ -52,7 +52,7 @@ function playMp3(url: string, fallbackText?: string): Promise<void> {
   });
 }
 
-const AUDIO_VERSION = 'v10';
+const AUDIO_VERSION = 'v11';
 const BASE = import.meta.env.BASE_URL || '/';
 
 export function playMagicChimeSfx() {
