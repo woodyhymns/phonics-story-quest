@@ -164,5 +164,17 @@ describe('Core Phonics Interactive Components (UT)', () => {
     fireEvent.click(screen.getByRole('button', { name: /Meadow/i }));
     expect(screen.getByText('My Story Meadow')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /Close/i }));
+
+    // Open Feedback modal, type a suggestion, and submit
+    const openSpy = vi.spyOn(window, 'open').mockImplementation(() => null);
+    fireEvent.click(screen.getByRole('button', { name: /Feedback/i }));
+    expect(screen.getByText('Share Feedback')).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText(/Your suggestion or idea/i), {
+      target: { value: 'Add a unicorn storybook!' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Send via GitHub/i }));
+    expect(screen.getByText(/Thank you for your note!/i)).toBeInTheDocument();
+    expect(openSpy).toHaveBeenCalledTimes(1);
+    openSpy.mockRestore();
   });
 });

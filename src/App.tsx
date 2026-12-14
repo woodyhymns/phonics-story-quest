@@ -11,6 +11,7 @@ import {
   Grid2X2,
   BookOpen,
   Layers,
+  MessageSquareHeart,
 } from 'lucide-react';
 import { UNITS, PhonicsUnit } from './data/units';
 import { Illustration } from './components/Illustrations';
@@ -21,6 +22,7 @@ import { MiniBook } from './components/MiniBook';
 import { ParentModal } from './components/ParentModal';
 import { StickerAlbum } from './components/StickerAlbum';
 import { BlendingBoard } from './components/BlendingBoard';
+import { FeedbackModal } from './components/FeedbackModal';
 import { stopCurrentSpeech, playPopSfx } from './utils/audio';
 
 type Stage = 0 | 1 | 2 | 3;
@@ -67,6 +69,7 @@ export function App() {
   const [showParentModal, setShowParentModal] = useState(false);
   const [showStickers, setShowStickers] = useState(false);
   const [showBlendingBoard, setShowBlendingBoard] = useState(false);
+  const [showFeedback, setShowFeedback] = useState(false);
 
   useEffect(() => {
     try {
@@ -218,6 +221,16 @@ export function App() {
           >
             <BookHeart className="w-4 h-4 text-[#D97757]" />
             <span className="hidden sm:inline">Guide</span>
+          </button>
+
+          <button
+            onClick={() => setShowFeedback(true)}
+            className="bg-[#F3ECE0] hover:bg-[#EAE0D0] text-[#6E6054] font-display font-bold px-3 py-2 rounded-2xl flex items-center gap-1.5 text-sm cursor-pointer"
+            title="Share Feedback"
+            aria-label="Feedback"
+          >
+            <MessageSquareHeart className="w-4 h-4 text-[#6B9B7B]" />
+            <span className="hidden lg:inline">Feedback</span>
           </button>
         </div>
       </header>
@@ -385,6 +398,13 @@ export function App() {
       )}
       {showBlendingBoard && (
         <BlendingBoard onClose={() => setShowBlendingBoard(false)} />
+      )}
+      {showFeedback && (
+        <FeedbackModal
+          unit={activeUnit}
+          stageName={activeUnit ? STAGE_ITEMS[stage]?.name ?? null : null}
+          onClose={() => setShowFeedback(false)}
+        />
       )}
     </div>
   );
