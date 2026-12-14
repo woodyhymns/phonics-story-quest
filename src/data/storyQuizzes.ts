@@ -174,4 +174,60 @@ export const STORY_QUIZZES: Record<string, StoryQuizQuestion[]> = {
       answerIdx: 0,
     },
   ],
+  'unit-13': [
+    {
+      id: 'u13_q1',
+      question: 'What colors make Earth stand out from outer space?',
+      choices: ['Blue oceans and white clouds', 'Pink blossoms', 'Red bricks'],
+      answerIdx: 0,
+    },
+    {
+      id: 'u13_q2',
+      question: 'What do all the big planets spin around?',
+      choices: ['The sun', 'A rocket', 'A cloud'],
+      answerIdx: 0,
+    },
+  ],
+  'unit-14': [
+    {
+      id: 'u14_q1',
+      question: 'Which ocean animal glides past the bright coral?',
+      choices: ['A sea turtle', 'A giant panda', 'A frog'],
+      answerIdx: 0,
+    },
+    {
+      id: 'u14_q2',
+      question: 'How do the tiny tropical reef fish move together?',
+      choices: ['In a fast bright swirl', 'On a bicycle', 'Under the snow'],
+      answerIdx: 0,
+    },
+  ],
+  'unit-15': [
+    {
+      id: 'u15_q1',
+      question: 'How do people travel under the stone bridges in Venice?',
+      choices: ['In sleek boats on the water', 'On snow sleds', 'In rockets'],
+      answerIdx: 0,
+    },
+    {
+      id: 'u15_q2',
+      question: 'What warm food did they enjoy at the Venice feast?',
+      choices: ['Warm pizza and fruit', 'Green bamboo', 'Sweet corn'],
+      answerIdx: 0,
+    },
+  ],
+  'unit-16': [
+    {
+      id: 'u16_q1',
+      question: 'What favorite plant does the giant panda eat on the rock?',
+      choices: ['Fresh green bamboo', 'Berry cake', 'Sea fern'],
+      answerIdx: 0,
+    },
+    {
+      id: 'u16_q2',
+      question: 'What rings softly beside the glowing red lanterns?',
+      choices: ['Brass chimes', 'A ship horn', 'A school bell'],
+      answerIdx: 0,
+    },
+  ],
 };

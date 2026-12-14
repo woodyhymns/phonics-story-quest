@@ -23,7 +23,7 @@ for (const m of unitsSrc.matchAll(/(?:word|cleanWord):\s*'([a-z]+)'/g)) {
 }
 
 const sentences = [];
-const pageRegex = /id:\s*'(u(?:9|10|11|12)_p\d)'[\s\S]*?sentence:\s*'([^']+)'/g;
+const pageRegex = /id:\s*'(u(?:9|10|11|12|13|14|15|16)_p\d)'[\s\S]*?sentence:\s*'([^']+)'/g;
 for (const m of unitsSrc.matchAll(pageRegex)) {
   sentences.push({ id: m[1], text: m[2] });
 }

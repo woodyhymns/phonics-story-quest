@@ -151,10 +151,10 @@ async function run() {
     throw new Error('Found Chinese characters in rendered DOM!');
   }
 
-  // Assert all 12 unit cards rendered & all cover images loaded with naturalWidth > 0
+  // Assert all 16 unit cards rendered & all cover images loaded with naturalWidth > 0
   const unitCount = await page.locator('main button').count();
-  if (unitCount !== 12) {
-    throw new Error(`Expected 12 unit cards on bookshelf, got ${unitCount}`);
+  if (unitCount !== 16) {
+    throw new Error(`Expected 16 unit cards on bookshelf, got ${unitCount}`);
   }
   await page.waitForTimeout(400);
   const brokenHomeImgs = await page.evaluate(() =>
@@ -284,19 +284,19 @@ async function run() {
   await page.getByRole('button', { name: /Back to Map/i }).click();
   await page.waitForTimeout(300);
 
-  // Assert Meadow shows 1/12 AND persists across reload
+  // Assert Meadow shows 1/16 AND persists across reload
   const meadowText = await page.getByRole('button', { name: /Meadow/i }).innerText();
-  if (!meadowText.includes('1/12')) {
-    throw new Error(`Expected Meadow to show 1/12 unlocked, got: ${meadowText}`);
+  if (!meadowText.includes('1/16')) {
+    throw new Error(`Expected Meadow to show 1/16 unlocked, got: ${meadowText}`);
   }
   await page.reload({ waitUntil: 'networkidle' });
   const meadowAfterReload = await page.getByRole('button', { name: /Meadow/i }).innerText();
-  if (!meadowAfterReload.includes('1/12')) {
+  if (!meadowAfterReload.includes('1/16')) {
     throw new Error(`localStorage persistence failed after reload! Got: ${meadowAfterReload}`);
   }
   console.log('   ✓ Stage 4 (6-Page Book + Quiz + Gift Box + Story Studio + Sticker Persistence) verified!');
 
-  // 5. Walk through ALL 12 units across all 4 stages & all 72 storybook pages
+  // 5. Walk through ALL 16 units across all 4 stages & all 96 storybook pages
   const unitTitles = [
     'The Fat Cat',
     'The Big Pig',
@@ -308,8 +308,12 @@ async function run() {
     'Star at the Farm',
     'Rain on the Trail',
     'Toad by the Boat',
+    'Out in Space',
+    'Life on the Reef',
     'Joy in Kyoto',
     'Light on the Nile',
+    'Feast in Venice',
+    'Song of the Panda',
   ];
 
   for (let u = 0; u < unitTitles.length; u++) {

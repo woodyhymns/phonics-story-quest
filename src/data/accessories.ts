@@ -19,4 +19,8 @@ export const MEADOW_ACCESSORIES: MeadowAccessory[] = [
   { id: 'acc-compass', unitId: 'unit-10', name: 'Explorer Badge', color: '#7A6855', icon: 'compass' },
   { id: 'acc-lantern', unitId: 'unit-11', name: 'Kyoto Blossom', color: '#D87A88', icon: 'flower' },
   { id: 'acc-nile-star', unitId: 'unit-12', name: 'Nile Stargazer', color: '#E6A93B', icon: 'star' },
+  { id: 'acc-space-helm', unitId: 'unit-13', name: 'Space Explorer', color: '#6395B8', icon: 'compass' },
+  { id: 'acc-reef-crown', unitId: 'unit-14', name: 'Coral Crown', color: '#4C9B8A', icon: 'crown' },
+  { id: 'acc-venice-hat', unitId: 'unit-15', name: 'Venice Ribbon', color: '#D97757', icon: 'hat' },
+  { id: 'acc-panda-charm', unitId: 'unit-16', name: 'Bamboo Charm', color: '#6B9B7B', icon: 'heart' },
 ];

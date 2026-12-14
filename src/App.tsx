@@ -66,6 +66,10 @@ const UNIT_ACCENTS: Record<string, { badge: string; btn: string }> = {
   'unit-10': { badge: 'bg-[#598769]', btn: 'bg-[#598769]' },
   'unit-11': { badge: 'bg-[#C96B84]', btn: 'bg-[#C96B84]' },
   'unit-12': { badge: 'bg-[#C48B3B]', btn: 'bg-[#C48B3B]' },
+  'unit-13': { badge: 'bg-[#5B6FA8]', btn: 'bg-[#5B6FA8]' },
+  'unit-14': { badge: 'bg-[#4C9B8A]', btn: 'bg-[#4C9B8A]' },
+  'unit-15': { badge: 'bg-[#C96F4B]', btn: 'bg-[#C96F4B]' },
+  'unit-16': { badge: 'bg-[#5A8B68]', btn: 'bg-[#5A8B68]' },
 };
 
 function loadProgress(profileId: string): ProgressState {
@@ -485,7 +489,7 @@ export function App() {
             <div className="text-center space-y-1.5">
               <div className="inline-flex items-center gap-2 bg-[#FFFDF9] px-4 py-1.5 rounded-full border border-[#EAE0D0] text-[#8A7B6E] font-display font-semibold text-sm">
                 <Sparkles className="w-4 h-4 text-[#E6A93B]" />
-                12 Illustrated Storybooks · Phonics, Science &amp; World Culture
+                16 Illustrated Storybooks · Phonics, Science &amp; World Culture
               </div>
               <h2 className="text-3xl sm:text-4xl font-display font-bold text-[#3D322A]">
                 {activeProfile.name !== 'Reader'
@@ -494,12 +498,18 @@ export function App() {
               </h2>
             </div>
 
-            {/* Four Wooden Montessori Bookshelf Rows */}
+            {/* Four Wooden Montessori Bookshelf Rows (4 Books per Shelf = 16 Books!) */}
             {[
               { label: 'Shelf 1 · First Readers (CVC & CCVC)', units: UNITS.slice(0, 4) },
               { label: 'Shelf 2 · Growing Readers (Digraphs to Bossy R)', units: UNITS.slice(4, 8) },
-              { label: 'Shelf 3 · Science & Nature (RAZ G/H Bridge)', units: UNITS.slice(8, 10) },
-              { label: 'Shelf 4 · Around the World · Culture & Geography', units: UNITS.slice(10, 12) },
+              {
+                label: 'Shelf 3 · Science & Nature (RAZ G/H Bridge)',
+                units: UNITS.filter((u) => ['unit-9', 'unit-10', 'unit-13', 'unit-14'].includes(u.id)),
+              },
+              {
+                label: 'Shelf 4 · Around the World · Culture & Geography',
+                units: UNITS.filter((u) => ['unit-11', 'unit-12', 'unit-15', 'unit-16'].includes(u.id)),
+              },
             ].map((shelf, shelfIdx) => (
               <div key={shelfIdx} className="space-y-2.5">
                 <div className="flex items-center justify-between px-1">
