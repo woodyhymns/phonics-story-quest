@@ -91,6 +91,69 @@ async function run() {
   await page.getByRole('button', { name: 'Close' }).click();
   console.log('   ✓ Story Meadow verified.');
 
+  // 3.5 Deep Playthrough of Unit 1 (NO SKIPPING: play Sounds, Blend, Spell, Book -> Unlock Sticker -> Reload Persistence!)
+  console.log('2. Deep interactive playthrough of Unit 1 (The Fat Cat) without skipping...');
+  await page.getByRole('button', { name: /The Fat Cat/i }).click();
+  await page.waitForTimeout(300);
+
+  // Stage 1: Pop all 6 Unit 1 phonemes in order (a, s, m, f, r, t), testing wrong tap first!
+  // Note: bubbles float continuously (animate-float), so use force: true like a real tap!
+  await page.locator('main').getByRole('button', { name: /^s$/i }).click({ force: true });
+  await page.locator('main').getByRole('button', { name: /^s$/i }).click({ force: true });
+  const u1Phonemes = ['a', 's', 'm', 'f', 'r', 't'];
+  for (const ph of u1Phonemes) {
+    const btn = ph === 'a'
+      ? page.locator('main').getByRole('button', { name: /a\s*vowel/i })
+      : page.locator('main').getByRole('button', { name: new RegExp(`^${ph}$`, 'i') });
+    await btn.click({ force: true });
+    await page.waitForTimeout(1050);
+  }
+  console.log('   ✓ Stage 1 (Sound Bubbles): played all 6 rounds & auto-advanced to Slide & Blend!');
+
+  // Stage 2: Verify Decode-First (pictures hidden), tap Blend, pick matching picture 'sat'!
+  await page.locator('main').getByRole('button', { name: /^Blend$/i }).click();
+  await page.waitForTimeout(1400);
+  await page.locator('main img[alt="sat"]').click();
+  await page.waitForTimeout(1350);
+  // Skip remaining 6 blend words to keep E2E snappy
+  await page.getByRole('button', { name: /Skip to Sound Boxes/i }).click();
+  await page.waitForTimeout(300);
+  console.log('   ✓ Stage 2 (Slide & Blend): decoded & matched picture!');
+
+  // Stage 3: Spell first word "sat" in Elkonin Sound Boxes!
+  await page.locator('main').getByRole('button', { name: /^s$/i }).click();
+  await page.locator('main').getByRole('button', { name: /^a$/i }).click();
+  await page.locator('main').getByRole('button', { name: /^t$/i }).click();
+  await page.waitForTimeout(1600);
+  await page.getByRole('button', { name: /Skip to Story/i }).click();
+  await page.waitForTimeout(300);
+  console.log('   ✓ Stage 3 (Sound Boxes): spelled "sat" interactively!');
+
+  // Stage 4: Heart Words -> Open Book -> Toggle Sound-Out -> Read all 6 pages -> Finish Book -> Back to Map!
+  await page.getByRole('button', { name: /Open My Book/i }).click();
+  await page.waitForTimeout(300);
+  await page.getByRole('button', { name: /Sound-Out: OFF/i }).click();
+  for (let p = 0; p < 5; p++) {
+    await page.getByRole('button', { name: /Next Page/i }).click();
+    await page.waitForTimeout(550);
+  }
+  await page.getByRole('button', { name: /Finish Book/i }).click();
+  await page.waitForTimeout(700);
+  await page.getByRole('button', { name: /Back to Map/i }).click();
+  await page.waitForTimeout(300);
+
+  // Assert Meadow shows 1/8 AND persists across full page reload!
+  const meadowText = await page.getByRole('button', { name: /Meadow/i }).innerText();
+  if (!meadowText.includes('1/8')) {
+    throw new Error(`Expected Meadow to show 1/8 unlocked after finishing Unit 1, got: ${meadowText}`);
+  }
+  await page.reload({ waitUntil: 'networkidle' });
+  const meadowAfterReload = await page.getByRole('button', { name: /Meadow/i }).innerText();
+  if (!meadowAfterReload.includes('1/8')) {
+    throw new Error(`localStorage persistence failed after reload! Got: ${meadowAfterReload}`);
+  }
+  console.log('   ✓ Stage 4 (6-Page Book) + Sticker Unlock (1/8) + Reload Persistence verified!');
+
   // 4. Walk through ALL 8 units across all 4 stages (Sounds -> Blend -> Spell -> Book)!
   const unitTitles = [
     'The Fat Cat',

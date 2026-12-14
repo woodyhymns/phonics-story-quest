@@ -1,0 +1,142 @@
+import { describe, it, expect } from 'vitest';
+import fs from 'node:fs';
+import path from 'node:path';
+import { UNITS } from '../data/units';
+
+const ROOT = path.resolve(__dirname, '../..');
+const AUDIO_DIR = path.join(ROOT, 'public', 'audio');
+const IMG_DIR = path.join(ROOT, 'public', 'images');
+
+describe('Curriculum & Asset Invariants (Property Tests)', () => {
+  it('contains 8 unique units, each with 6 storybook pages (48 total)', () => {
+    expect(UNITS).toHaveLength(8);
+    const ids = new Set(UNITS.map((u) => u.id));
+    expect(ids.size).toBe(8);
+    const totalPages = UNITS.reduce((sum, u) => sum + u.story.length, 0);
+    expect(totalPages).toBe(48);
+    for (const u of UNITS) {
+      expect(u.story).toHaveLength(6);
+      expect(u.phonemes).toHaveLength(6);
+      expect(u.words.length).toBeGreaterThanOrEqual(6);
+      expect(u.heartWords).toHaveLength(4);
+    }
+  });
+
+  it('every word letters array joins exactly to word.word (orthographic invariant)', () => {
+    for (const unit of UNITS) {
+      for (const w of unit.words) {
+        expect(w.letters.join('')).toBe(w.word);
+        if (w.soundKeys) {
+          expect(w.soundKeys.length).toBe(w.letters.length);
+        }
+      }
+    }
+  });
+
+  it('every Heart Word parts array joins exactly to hw.word', () => {
+    for (const unit of UNITS) {
+      for (const hw of unit.heartWords) {
+        expect(hw.parts.map((p) => p.text).join('')).toBe(hw.word);
+      }
+    }
+  });
+
+  it('every phoneme, word, sentence, and prompt audio file exists on disk', () => {
+    const missing: string[] = [];
+
+    for (const unit of UNITS) {
+      for (const p of unit.phonemes) {
+        const key = p.soundKey ?? p.letter;
+        if (key !== 'silent' && !fs.existsSync(path.join(AUDIO_DIR, 'phonemes', `${key}.mp3`))) {
+          missing.push(`phoneme:${key}`);
+        }
+      }
+      for (const w of unit.words) {
+        if (!fs.existsSync(path.join(AUDIO_DIR, 'words', `${w.word}.mp3`))) {
+          missing.push(`word:${w.word}`);
+        }
+        w.letters.forEach((l, i) => {
+          const key = w.soundKeys?.[i] ?? l;
+          if (key !== 'silent' && !fs.existsSync(path.join(AUDIO_DIR, 'phonemes', `${key}.mp3`))) {
+            missing.push(`word-phoneme:${key}`);
+          }
+        });
+      }
+      for (const hw of unit.heartWords) {
+        if (!fs.existsSync(path.join(AUDIO_DIR, 'words', `${hw.word}.mp3`))) {
+          missing.push(`heart-word:${hw.word}`);
+        }
+      }
+      for (const page of unit.story) {
+        if (!fs.existsSync(path.join(AUDIO_DIR, 'sentences', `${page.id}.mp3`))) {
+          missing.push(`sentence:${page.id}`);
+        }
+        for (const tok of page.tokens) {
+          if (!fs.existsSync(path.join(AUDIO_DIR, 'words', `${tok.cleanWord}.mp3`))) {
+            missing.push(`story-word:${tok.cleanWord}`);
+          }
+        }
+      }
+    }
+
+    const prompts = [
+      'pop_intro',
+      'blend_intro',
+      'pick_picture',
+      'build_intro',
+      'heart_intro',
+      'book_intro',
+      'great_job',
+      'you_did_it',
+      'try_again',
+    ];
+    for (const pr of prompts) {
+      if (!fs.existsSync(path.join(AUDIO_DIR, 'prompts', `${pr}.mp3`))) {
+        missing.push(`prompt:${pr}`);
+      }
+    }
+
+    expect(missing).toEqual([]);
+  });
+
+  it('every illustration key referenced in units maps to an existing gouache JPG', () => {
+    const illSource = fs.readFileSync(path.join(ROOT, 'src/components/Illustrations.tsx'), 'utf8');
+    const keys = new Set<string>();
+    for (const unit of UNITS) {
+      keys.add(unit.mascot);
+      unit.words.forEach((w) => keys.add(w.illustration));
+      unit.story.forEach((p) => keys.add(p.scene));
+    }
+
+    for (const key of keys) {
+      const match = illSource.match(new RegExp(`\\b${key}:\\s*'images/([^']+)'`));
+      expect(match, `Missing STORYBOOK_ART entry for "${key}"`).not.toBeNull();
+      const file = match![1];
+      const fullPath = path.join(IMG_DIR, file);
+      expect(fs.existsSync(fullPath), `Missing image file: ${fullPath}`).toBe(true);
+      expect(fs.statSync(fullPath).size).toBeGreaterThan(20_000);
+    }
+  });
+
+  it('contains ZERO Chinese characters and ZERO system emojis across all UI source files', () => {
+    const srcFiles: string[] = [];
+    const walk = (dir: string) => {
+      for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+        const full = path.join(dir, entry.name);
+        if (entry.isDirectory()) {
+          if (entry.name !== '__tests__') walk(full);
+        } else if (/\.(ts|tsx|css)$/.test(entry.name)) {
+          srcFiles.push(full);
+        }
+      }
+    };
+    walk(path.join(ROOT, 'src'));
+    srcFiles.push(path.join(ROOT, 'index.html'));
+
+    for (const f of srcFiles) {
+      const content = fs.readFileSync(f, 'utf8');
+      expect(content).not.toMatch(/[\u4e00-\u9fff]/);
+      expect(content).not.toMatch(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u);
+    }
+  });
+});

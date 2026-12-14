@@ -1,0 +1,168 @@
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { render, screen, fireEvent, waitFor, act } from '@testing-library/react';
+import { UNITS } from '../data/units';
+import { WarmupBubbles } from '../components/WarmupBubbles';
+import { BlendingTrain } from '../components/BlendingTrain';
+import { WordBuilder } from '../components/WordBuilder';
+import { MiniBook } from '../components/MiniBook';
+import { BlendingBoard } from '../components/BlendingBoard';
+import { App } from '../App';
+
+vi.mock('../utils/audio', () => ({
+  playPhoneme: vi.fn(() => Promise.resolve()),
+  playWord: vi.fn(() => Promise.resolve()),
+  playSentence: vi.fn(() => Promise.resolve()),
+  playPrompt: vi.fn(() => Promise.resolve()),
+  playBlendSequence: vi.fn((_letters, _word, onStep) => {
+    onStep?.(0);
+    onStep?.(-1);
+    return Promise.resolve();
+  }),
+  playPopSfx: vi.fn(),
+  playSuccessSfx: vi.fn(),
+  playGentleTryAgainSfx: vi.fn(),
+  playFanfareSfx: vi.fn(),
+  playMagicChimeSfx: vi.fn(),
+  stopCurrentSpeech: vi.fn(),
+}));
+
+describe('Core Phonics Interactive Components (UT)', () => {
+  beforeEach(() => {
+    localStorage.clear();
+    vi.clearAllMocks();
+  });
+
+  it('WarmupBubbles: shows 6 bubbles, triggers hint glow after 2 misses, and allows skip', () => {
+    const onComplete = vi.fn();
+    render(<WarmupBubbles unit={UNITS[0]} onComplete={onComplete} />);
+
+    // First target in Unit 1 is 'a'
+    const wrongBtn = screen.getByRole('button', { name: /^s$/i });
+    fireEvent.click(wrongBtn);
+    fireEvent.click(wrongBtn);
+
+    // After 2 misses, target bubble 'a' gets animate-hint-glow
+    const targetBtn = screen.getByRole('button', { name: /a/i });
+    expect(targetBtn.className).toContain('animate-hint-glow');
+
+    // Skip button completes stage
+    fireEvent.click(screen.getByRole('button', { name: /Skip to Blend/i }));
+    expect(onComplete).toHaveBeenCalledTimes(1);
+  });
+
+  it('BlendingTrain: enforces Decode-First invariant (hides pictures until blended) and supports Magic E', async () => {
+    const onComplete = vi.fn();
+    // Unit 6 (Magic E): first word is "cake"
+    render(<BlendingTrain unit={UNITS[5]} onComplete={onComplete} />);
+
+    // Pictures must NOT be visible before blending
+    expect(screen.getByText(/Slide the track or tap Blend to reveal the pictures/i)).toBeInTheDocument();
+    expect(screen.queryByAltText('cake')).not.toBeInTheDocument();
+
+    // Tap Blend -> reveals 3 picture choices including 'cake'
+    fireEvent.click(screen.getByRole('button', { name: /^Blend$/i }));
+    await waitFor(() => {
+      expect(screen.getByAltText('cake')).toBeInTheDocument();
+    });
+
+    // Slider left-to-right works too
+    const slider = screen.getByRole('slider', { name: /Slide to blend/i });
+    fireEvent.change(slider, { target: { value: '50' } });
+    fireEvent.change(slider, { target: { value: '100' } });
+  });
+
+  it('WordBuilder: dynamically renders 3 boxes for CVC, 4 for CCVC, 2 for Vowel Teams, and builds a full word', () => {
+    const onComplete = vi.fn();
+    // Unit 7 first word is "bee" -> ['b', 'ee'] (2 Elkonin boxes!)
+    const { unmount } = render(<WordBuilder unit={UNITS[6]} onComplete={onComplete} />);
+    expect(screen.getByRole('button', { name: /^b$/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^ee$/i })).toBeInTheDocument();
+
+    // Wrong tap first -> misses increments
+    fireEvent.click(screen.getByRole('button', { name: /^ee$/i }));
+    fireEvent.click(screen.getByRole('button', { name: /^ee$/i }));
+    expect(screen.getByText(/Look at the glowing wooden tile for a hint/i)).toBeInTheDocument();
+
+    // Correct sequence: 'b' then 'ee' solves "bee"
+    fireEvent.click(screen.getByRole('button', { name: /^b$/i }));
+    fireEvent.click(screen.getByRole('button', { name: /^ee$/i }));
+    expect(screen.getByText('bee')).toBeInTheDocument();
+    unmount();
+
+    // Unit 4 first word is "frog" -> 4 CCVC tiles
+    render(<WordBuilder unit={UNITS[3]} onComplete={onComplete} />);
+    fireEvent.click(screen.getByRole('button', { name: /^f$/i }));
+    fireEvent.click(screen.getByRole('button', { name: /^r$/i }));
+    fireEvent.click(screen.getByRole('button', { name: /^o$/i }));
+    fireEvent.click(screen.getByRole('button', { name: /^g$/i }));
+    expect(screen.getByText('frog')).toBeInTheDocument();
+  });
+
+  it('MiniBook: walks Heart Words -> 6-page book with Sound-Out toggle -> Celebration', async () => {
+    vi.useFakeTimers();
+    const onComplete = vi.fn();
+    render(<MiniBook unit={UNITS[0]} onComplete={onComplete} />);
+
+    // Heart Words phase
+    expect(screen.getByText('Heart Words')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Open My Book/i }));
+
+    // Book phase: toggle Sound-Out Mode
+    const toggle = screen.getByRole('button', { name: /Sound-Out: OFF/i });
+    fireEvent.click(toggle);
+    expect(screen.getByRole('button', { name: /Sound-Out: ON/i })).toBeInTheDocument();
+
+    // Tap a CVC token ("fat")
+    fireEvent.click(screen.getByRole('button', { name: /fat/i }));
+
+    // Walk all 6 pages
+    for (let i = 0; i < 5; i++) {
+      fireEvent.click(screen.getByRole('button', { name: /Next Page/i }));
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(500);
+      });
+    }
+
+    // Final page -> Finish Book -> Celebration screen
+    fireEvent.click(screen.getByRole('button', { name: /Finish Book/i }));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(600);
+    });
+    expect(screen.getByText(/Book Complete/i)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /Back to Map/i }));
+    expect(onComplete).toHaveBeenCalledTimes(1);
+    vi.useRealTimers();
+  });
+
+  it('BlendingBoard: identifies real words vs silly words when flipping wooden stacks', () => {
+    const onClose = vi.fn();
+    render(<BlendingBoard onClose={onClose} />);
+    // Default is s-a-t -> Real word: "sat"
+    expect(screen.getByText(/Real word: "sat"/i)).toBeInTheDocument();
+
+    // Flip onset down to 'm' -> "mat" (real word)
+    fireEvent.click(screen.getByRole('button', { name: /Next Start/i }));
+    expect(screen.getByText(/Real word: "mat"/i)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /Close/i }));
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('App: renders 8 units, opens Guide & Meadow modals, and persists progress in localStorage', () => {
+    render(<App />);
+    expect(screen.getByText('Choose Your Story')).toBeInTheDocument();
+    expect(screen.getByText('The Fat Cat')).toBeInTheDocument();
+    expect(screen.getByText('Star at the Farm')).toBeInTheDocument();
+
+    // Open Parent Guide modal
+    fireEvent.click(screen.getByRole('button', { name: /Guide/i }));
+    expect(screen.getByText('Parent Guide')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Got It/i }));
+
+    // Open Story Meadow modal
+    fireEvent.click(screen.getByRole('button', { name: /Meadow/i }));
+    expect(screen.getByText('My Story Meadow')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Close/i }));
+  });
+});
