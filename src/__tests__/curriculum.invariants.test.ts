@@ -161,6 +161,20 @@ describe('Curriculum & Asset Invariants (Property Tests)', () => {
       expect(fs.existsSync(fullPath), `Missing image file: ${fullPath}`).toBe(true);
       expect(fs.statSync(fullPath).size).toBeGreaterThan(20_000);
     }
+
+    // Regression invariant: within any unit, every word must map to a DISTINCT image file (prevents duplicate kite/line choices!)
+    for (const unit of UNITS) {
+      const seenFiles = new Map<string, string>();
+      for (const w of unit.words) {
+        const match = illSource.match(new RegExp(`\\b${w.illustration}:\\s*'images/([^']+)'`));
+        const file = match![1];
+        expect(
+          seenFiles.has(file),
+          `Duplicate word illustration in ${unit.id}: "${w.word}" and "${seenFiles.get(file)}" both use "${file}"`
+        ).toBe(false);
+        seenFiles.set(file, w.word);
+      }
+    }
   });
 
   it('contains ZERO Chinese characters and ZERO system emojis across all UI source files', () => {

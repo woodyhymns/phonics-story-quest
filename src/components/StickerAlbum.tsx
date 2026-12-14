@@ -21,8 +21,14 @@ export const StickerAlbum: React.FC<Props> = ({ unlockedStickers, onClose }) => 
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-[#3D322A]/45 backdrop-blur-xs flex items-center justify-center p-4">
-      <div className="storybook-card rounded-[2.25rem] max-w-3xl w-full p-6 sm:p-7 animate-pop overflow-hidden">
+    <div
+      onClick={onClose}
+      className="fixed inset-0 z-50 bg-[#3D322A]/45 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4"
+    >
+      <div
+        onClick={(e) => e.stopPropagation()}
+        className="storybook-card rounded-[2.25rem] max-w-3xl w-full max-h-[90vh] overflow-y-auto p-5 sm:p-7 animate-pop"
+      >
         <div className="flex items-center justify-between mb-5">
           <div className="flex items-center gap-2.5">
             <Star className="w-7 h-7 text-[#E6A93B] fill-[#E6A93B]" />

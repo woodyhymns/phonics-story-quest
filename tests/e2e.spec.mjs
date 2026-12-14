@@ -345,6 +345,19 @@ async function run() {
     await page.waitForTimeout(250);
     await assertLayoutClean(page, `Home ${vp.name}`);
 
+    // Regression for #1: Meadow modal Close button must be visible & clickable on 390x844 mobile!
+    if (vp.name === 'phone-portrait') {
+      await page.getByRole('button', { name: /Meadow/i }).click();
+      await page.waitForTimeout(250);
+      const closeBtn = page.getByRole('button', { name: 'Close' });
+      const box = await closeBtn.boundingBox();
+      if (!box || box.y < 0 || box.y + box.height > vp.height || box.x < 0 || box.x + box.width > vp.width) {
+        throw new Error(`Meadow modal Close button out of viewport on ${vp.name}: ${JSON.stringify(box)}`);
+      }
+      await closeBtn.click();
+      await page.waitForTimeout(200);
+    }
+
     // Enter Unit 1 and check Sounds, Blend, and Sound Boxes geometry!
     await page.getByRole('button', { name: /The Fat Cat/i }).click();
     await page.waitForTimeout(250);

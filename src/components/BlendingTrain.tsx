@@ -195,7 +195,7 @@ export const BlendingTrain: React.FC<Props> = ({ unit, onComplete }) => {
                   letterCount === 4 ? 'w-20 h-22 sm:w-24 sm:h-26' : 'w-24 h-24 sm:w-28 sm:h-28'
                 } ${
                   letter.length > 1 ? 'text-4xl sm:text-5xl' : letterCount === 4 ? 'text-5xl sm:text-6xl' : 'text-6xl'
-                } rounded-3xl font-display font-bold flex flex-col items-center justify-center cursor-pointer transition-transform ${
+                } rounded-3xl font-literacy font-bold flex flex-col items-center justify-center cursor-pointer transition-transform ${
                   isSilent
                     ? 'bg-[#9B82B8] text-[#FFFDF9] border-2 border-[#886EA6]'
                     : isVowel

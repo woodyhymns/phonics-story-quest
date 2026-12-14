@@ -52,7 +52,7 @@ const STORYBOOK_ART: Record<string, string> = {
   lake: 'images/u6_p4.jpg',
   bike: 'images/u6_p1.jpg',
   kite: 'images/u6_p2.jpg',
-  line: 'images/u6_p2.jpg',
+  line: 'images/word_line.jpg',
   tree: 'images/u7_p1.jpg',
   seed: 'images/u7_p2.jpg',
   moon: 'images/u7_p5.jpg',

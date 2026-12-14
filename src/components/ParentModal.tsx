@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { X, BookHeart, Volume2, RotateCcw, Target, Lightbulb } from 'lucide-react';
 import { PhonicsUnit } from '../data/units';
 
@@ -9,9 +9,18 @@ interface Props {
 }
 
 export const ParentModal: React.FC<Props> = ({ unit, onClose, onResetProgress }) => {
+  const [confirmingReset, setConfirmingReset] = useState(false);
+  const [resetAnswer, setResetAnswer] = useState('');
+
   return (
-    <div className="fixed inset-0 z-50 bg-[#3D322A]/45 backdrop-blur-xs flex items-center justify-center p-4">
-      <div className="storybook-card rounded-[2rem] max-w-lg w-full p-6 animate-pop">
+    <div
+      onClick={onClose}
+      className="fixed inset-0 z-50 bg-[#3D322A]/45 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4"
+    >
+      <div
+        onClick={(e) => e.stopPropagation()}
+        className="storybook-card rounded-[2rem] max-w-lg w-full max-h-[90vh] overflow-y-auto p-6 animate-pop"
+      >
         <div className="flex items-center justify-between mb-4">
           <div className="flex items-center gap-2 text-[#D97757]">
             <BookHeart className="w-6 h-6" />
@@ -63,18 +72,50 @@ export const ParentModal: React.FC<Props> = ({ unit, onClose, onResetProgress })
           </div>
         )}
 
-        <div className="mt-6 pt-4 border-t border-[#EAE0D0] flex items-center justify-between">
-          <button
-            onClick={() => {
-              if (window.confirm('Reset all stars and stickers?')) {
-                onResetProgress();
-                onClose();
-              }
-            }}
-            className="text-xs text-[#9A8B7C] hover:text-[#D87A88] font-bold flex items-center gap-1 cursor-pointer"
-          >
-            <RotateCcw className="w-3.5 h-3.5" /> Reset Progress
-          </button>
+        <div className="mt-6 pt-4 border-t border-[#EAE0D0] flex flex-wrap items-center justify-between gap-2">
+          {confirmingReset ? (
+            <div className="flex items-center gap-2">
+              <label className="text-xs font-bold text-[#8A7B6E]">
+                Grown-up check: 3 + 4 =
+              </label>
+              <input
+                type="text"
+                inputMode="numeric"
+                value={resetAnswer}
+                onChange={(e) => setResetAnswer(e.target.value)}
+                aria-label="Reset grown-up check"
+                className="w-12 rounded-xl bg-[#FAF5EC] border-2 border-[#EAE0D0] px-2 py-1 text-xs font-bold text-center text-[#3D322A]"
+              />
+              <button
+                onClick={() => {
+                  if (resetAnswer.trim() === '7') {
+                    onResetProgress();
+                    onClose();
+                  }
+                }}
+                disabled={resetAnswer.trim() !== '7'}
+                className="px-3 py-1 rounded-xl bg-[#D87A88] text-white text-xs font-bold disabled:opacity-40 cursor-pointer"
+              >
+                Confirm Reset
+              </button>
+              <button
+                onClick={() => {
+                  setConfirmingReset(false);
+                  setResetAnswer('');
+                }}
+                className="text-xs text-[#9A8B7C] font-bold cursor-pointer"
+              >
+                Cancel
+              </button>
+            </div>
+          ) : (
+            <button
+              onClick={() => setConfirmingReset(true)}
+              className="text-xs text-[#9A8B7C] hover:text-[#D87A88] font-bold flex items-center gap-1 cursor-pointer"
+            >
+              <RotateCcw className="w-3.5 h-3.5" /> Reset Progress
+            </button>
+          )}
           <button
             onClick={onClose}
             className="wood-btn bg-[#D97757] text-[#FFFDF9] font-display font-bold px-6 py-2 rounded-2xl cursor-pointer"

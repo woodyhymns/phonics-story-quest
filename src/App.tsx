@@ -123,7 +123,21 @@ export function App() {
     playPopSfx();
     setActiveUnit(unit);
     setStage(0);
+    if (typeof window !== 'undefined' && window.history?.pushState) {
+      window.history.pushState({ unitId: unit.id }, '');
+    }
   };
+
+  useEffect(() => {
+    const onPopState = () => {
+      if (activeUnit) {
+        stopCurrentSpeech();
+        setActiveUnit(null);
+      }
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, [activeUnit]);
 
   const handleGoHome = () => {
     stopCurrentSpeech();
@@ -249,6 +263,7 @@ export function App() {
               }}
               className="wood-btn bg-[#FAF5EC] hover:bg-[#F3ECE0] text-[#5C4E43] font-display font-bold px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-2xl border border-[#EAE0D0] flex items-center gap-1.5 cursor-pointer text-xs sm:text-sm"
               title="My Practice Words"
+              aria-label="Words"
             >
               <BookMarked className="w-4 h-4 text-[#6395B8]" />
               <span className="hidden md:inline">Words</span>
@@ -266,6 +281,7 @@ export function App() {
               }}
               className="wood-btn bg-[#EBF3F8] hover:bg-[#DCEAF4] text-[#446D8A] font-display font-bold px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-2xl flex items-center gap-1.5 cursor-pointer text-xs sm:text-sm"
               title="Blending Board"
+              aria-label="Board"
             >
               <Layers className="w-4 h-4" />
               <span className="hidden md:inline">Board</span>
@@ -280,6 +296,7 @@ export function App() {
               onClick={() => setShowStickers(true)}
               className="wood-btn bg-[#FBF0F2] hover:bg-[#F5E0E4] text-[#B85A69] font-display font-bold px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-2xl flex items-center gap-1 cursor-pointer text-xs sm:text-sm"
               title="My Story Meadow"
+              aria-label="Meadow"
             >
               <Award className="w-4 h-4" />
               <span className="hidden md:inline">Meadow</span>
@@ -429,6 +446,7 @@ export function App() {
               <MiniBook
                 key={`${activeUnit.id}-3`}
                 unit={activeUnit}
+                onUnlockSticker={() => markStageDone(activeUnit.id, 3, activeUnit.stickerId)}
                 onComplete={() => handleStageComplete(3)}
                 onWordTapped={handleRecordTappedWord}
               />

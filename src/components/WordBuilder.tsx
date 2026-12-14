@@ -209,7 +209,7 @@ export const WordBuilder: React.FC<Props> = ({ unit, onComplete }) => {
                     letterCount === 4 ? 'w-18 h-20 sm:w-22 sm:h-24' : 'w-24 h-24 sm:w-28 sm:h-28'
                   } ${
                     isMulti ? 'text-3xl sm:text-4xl' : letterCount === 4 ? 'text-4xl sm:text-5xl' : 'text-5xl sm:text-6xl'
-                  } rounded-2xl border-3 flex flex-col items-center justify-center font-display font-bold transition-all cursor-pointer ${
+                  } rounded-2xl border-3 flex flex-col items-center justify-center font-literacy font-bold transition-all cursor-pointer ${
                     char
                       ? isSilent
                         ? 'bg-[#9B82B8] border-[#886EA6] text-[#FFFDF9] animate-pop'
@@ -256,7 +256,7 @@ export const WordBuilder: React.FC<Props> = ({ unit, onComplete }) => {
             <button
               key={tile.id}
               onClick={() => handleTileTap(tile.letter, tile.id)}
-              className={`wood-btn w-15 h-15 sm:w-22 sm:h-22 rounded-2xl sm:rounded-3xl bg-[#F3DFB9] border-2 border-[#E0C79B] text-[#4E3B28] font-display font-bold ${
+              className={`wood-btn w-15 h-15 sm:w-22 sm:h-22 rounded-2xl sm:rounded-3xl bg-[#F3DFB9] border-2 border-[#E0C79B] text-[#4E3B28] font-literacy font-bold ${
                 tile.letter.length > 1 ? 'text-2xl sm:text-4xl' : 'text-3xl sm:text-5xl'
               } flex items-center justify-center cursor-pointer ${
                 isHint ? 'animate-hint-glow ring-4 ring-[#E6A93B] scale-110' : ''

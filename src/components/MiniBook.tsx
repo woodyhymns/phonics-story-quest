@@ -36,10 +36,11 @@ const TIMINGS = timingsData as unknown as Record<string, [number, number][]>;
 interface Props {
   unit: PhonicsUnit;
   onComplete: () => void;
+  onUnlockSticker?: () => void;
   onWordTapped?: (word: string) => void;
 }
 
-export const MiniBook: React.FC<Props> = ({ unit, onComplete, onWordTapped }) => {
+export const MiniBook: React.FC<Props> = ({ unit, onComplete, onUnlockSticker, onWordTapped }) => {
   const [phase, setPhase] = useState<'heart' | 'book' | 'studio' | 'celebrate'>('heart');
   const [tappedHeart, setTappedHeart] = useState<Record<string, boolean>>({});
 
@@ -239,6 +240,7 @@ export const MiniBook: React.FC<Props> = ({ unit, onComplete, onWordTapped }) =>
   };
 
   const handleFinishStudio = () => {
+    onUnlockSticker?.();
     playFanfareSfx();
     confetti({
       particleCount: 110,

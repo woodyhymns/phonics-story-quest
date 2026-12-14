@@ -235,8 +235,14 @@ export const RazCompanionModal: React.FC<Props> = ({ onClose }) => {
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-[#3D322A]/45 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4">
-      <div className="storybook-card rounded-[2.25rem] max-w-3xl w-full p-5 sm:p-6 animate-pop max-h-[92vh] overflow-y-auto flex flex-col gap-4">
+    <div
+      onClick={onClose}
+      className="fixed inset-0 z-50 bg-[#3D322A]/45 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4"
+    >
+      <div
+        onClick={(e) => e.stopPropagation()}
+        className="storybook-card rounded-[2.25rem] max-w-3xl w-full p-5 sm:p-6 animate-pop max-h-[92vh] overflow-y-auto flex flex-col gap-4"
+      >
         {/* Header */}
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2.5 text-[#6B9B7B]">

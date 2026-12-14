@@ -20,9 +20,9 @@ const CODAS = ['t', 'p', 'g', 'n'];
 
 // Words we have studio-recorded audio for!
 const REAL_WORDS = new Set([
-  'sat', 'mat', 'fat', 'cat', 'hat', 'nap',
+  'sat', 'mat', 'fat', 'cat', 'hat', 'nap', 'rat', 'ran', 'can',
   'sit', 'pit', 'pig', 'big', 'dig', 'win',
-  'dog', 'log', 'hot', 'sun', 'run', 'fun',
+  'dog', 'log', 'hot', 'hop', 'sun', 'run', 'fun', 'bug', 'dug',
 ]);
 
 export const BlendingBoard: React.FC<Props> = ({ onClose }) => {
@@ -80,8 +80,14 @@ export const BlendingBoard: React.FC<Props> = ({ onClose }) => {
   ];
 
   return (
-    <div className="fixed inset-0 z-50 bg-[#3D322A]/45 backdrop-blur-xs flex items-center justify-center p-4">
-      <div className="storybook-card rounded-[2.25rem] max-w-2xl w-full p-6 sm:p-8 animate-pop">
+    <div
+      onClick={onClose}
+      className="fixed inset-0 z-50 bg-[#3D322A]/45 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4"
+    >
+      <div
+        onClick={(e) => e.stopPropagation()}
+        className="storybook-card rounded-[2.25rem] max-w-2xl w-full max-h-[90vh] overflow-y-auto p-5 sm:p-8 animate-pop"
+      >
         <div className="flex items-center justify-between mb-6">
           <div>
             <h3 className="text-2xl sm:text-3xl font-bold text-[#3D322A] font-display">
@@ -119,7 +125,7 @@ export const BlendingBoard: React.FC<Props> = ({ onClose }) => {
                     setActiveCol(idx);
                     playPhoneme(col.letter).then(() => setActiveCol(-1));
                   }}
-                  className={`wood-btn w-24 h-28 sm:w-28 sm:h-32 rounded-3xl font-display font-bold text-6xl sm:text-7xl flex items-center justify-center cursor-pointer transition-transform ${
+                  className={`wood-btn w-24 h-28 sm:w-28 sm:h-32 rounded-3xl font-literacy font-bold text-6xl sm:text-7xl flex items-center justify-center cursor-pointer transition-transform ${
                     col.isVowel
                       ? 'bg-[#D87A88] text-[#FFFDF9] border-2 border-[#C76876]'
                       : 'bg-[#6395B8] text-[#FFFDF9] border-2 border-[#5283A6]'
