@@ -142,8 +142,8 @@ describe('Core Phonics Interactive Components (UT)', () => {
     fireEvent.click(screen.getByRole('button', { name: /Write It/i }));
     expect(screen.getByText(/Trace or write the story sentence!/i)).toBeInTheDocument();
 
-    // Collect Sticker -> Celebration screen
-    fireEvent.click(screen.getByRole('button', { name: /Collect Sticker/i }));
+    // Skip/Collect Sticker -> Celebration screen
+    fireEvent.click(screen.getByRole('button', { name: /Sticker/i }));
     expect(screen.getByText(/Book Complete/i)).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: /Back to Map/i }));
@@ -187,6 +187,12 @@ describe('Core Phonics Interactive Components (UT)', () => {
     expect(screen.getByText('Share Feedback')).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText(/Your suggestion or idea/i), {
       target: { value: 'Add a unicorn storybook!' },
+    });
+    // Must pass Grown-up check (4 + 5 = 9) before opening public GitHub!
+    fireEvent.click(screen.getByRole('button', { name: /Send via GitHub/i }));
+    expect(openSpy).not.toHaveBeenCalled();
+    fireEvent.change(screen.getByLabelText(/Grown-up check/i), {
+      target: { value: '9' },
     });
     fireEvent.click(screen.getByRole('button', { name: /Send via GitHub/i }));
     expect(screen.getByText(/Thank you for your note!/i)).toBeInTheDocument();

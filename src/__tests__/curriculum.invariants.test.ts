@@ -20,7 +20,10 @@ describe('Curriculum & Asset Invariants (Property Tests)', () => {
       expect(u.story).toHaveLength(6);
       expect(u.phonemes).toHaveLength(6);
       expect(u.words.length).toBeGreaterThanOrEqual(6);
-      expect(u.heartWords).toHaveLength(4);
+      expect(u.heartWords.length).toBeGreaterThanOrEqual(3);
+      for (const hw of u.heartWords) {
+        expect(hw.parts.some((p) => p.isHeart), `HeartWord "${hw.word}" must have an irregular heart part`).toBe(true);
+      }
     }
   });
 

@@ -70,6 +70,7 @@ export const StoryStudio: React.FC<Props> = ({ unit, onFinish }) => {
   const [wrongId, setWrongId] = useState<string | null>(null);
   const [misses, setMisses] = useState(0);
   const [solved, setSolved] = useState(false);
+  const [hasPracticed, setHasPracticed] = useState(false);
 
   // Handwriting Canvas state
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -108,6 +109,7 @@ export const StoryStudio: React.FC<Props> = ({ unit, onFinish }) => {
   const handlePointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
     e.currentTarget.setPointerCapture(e.pointerId);
     isDrawingRef.current = true;
+    setHasPracticed(true);
     const pt = getCanvasPoint(e);
     lastPtRef.current = pt;
     const ctx = canvasRef.current?.getContext('2d');
@@ -156,6 +158,7 @@ export const StoryStudio: React.FC<Props> = ({ unit, onFinish }) => {
 
       if (nextPlaced.length === targetTokens.length) {
         setSolved(true);
+        setHasPracticed(true);
         setTimeout(() => {
           playSuccessSfx();
           setTimeout(() => playSentence(page.id, page.sentence), 260);
@@ -224,10 +227,14 @@ export const StoryStudio: React.FC<Props> = ({ unit, onFinish }) => {
 
         <button
           onClick={onFinish}
-          className="wood-btn px-5 py-2 rounded-2xl bg-[#6B9B7B] text-[#FFFDF9] font-display font-bold text-sm sm:text-base flex items-center gap-1.5 cursor-pointer"
+          className={`wood-btn px-5 py-2 rounded-2xl font-display font-bold text-sm sm:text-base flex items-center gap-1.5 cursor-pointer transition-all ${
+            hasPracticed
+              ? 'bg-[#6B9B7B] text-[#FFFDF9] animate-hint-glow'
+              : 'bg-[#F3ECE0] text-[#6E6054] hover:bg-[#EAE0D0]'
+          }`}
         >
           <Award className="w-4 h-4" />
-          Collect Sticker
+          {hasPracticed ? 'Collect Sticker!' : 'Skip to Sticker'}
         </button>
       </div>
 

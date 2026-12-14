@@ -87,6 +87,8 @@ export const FeedbackModal: React.FC<Props> = ({ unit, stageName, onClose }) => 
   const [isListening, setIsListening] = useState(false);
   const [speechLang, setSpeechLang] = useState<'en-US' | 'zh-CN'>('en-US');
   const [interimText, setInterimText] = useState('');
+  const [gateAnswer, setGateAnswer] = useState('');
+  const [gateError, setGateError] = useState(false);
   const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
   const speechSupported = Boolean(getSpeechRecognitionCtor());
 
@@ -192,6 +194,11 @@ export const FeedbackModal: React.FC<Props> = ({ unit, stageName, onClose }) => 
   const handleSubmitGitHub = (e: React.FormEvent) => {
     e.preventDefault();
     if (!message.trim()) return;
+    if (gateAnswer.trim() !== '9') {
+      setGateError(true);
+      return;
+    }
+    setGateError(false);
     saveLocally();
     setSubmitted(true);
     window.open(buildGitHubUrl(), '_blank', 'noopener,noreferrer');
@@ -370,6 +377,30 @@ export const FeedbackModal: React.FC<Props> = ({ unit, stageName, onClose }) => 
                     : 'Tap Speak or type an idea (e.g. a unicorn story!)'
                 }
                 className="w-full rounded-2xl bg-[#FAF5EC] border-2 border-[#EAE0D0] focus:border-[#D97757] focus:outline-none p-3.5 text-sm font-semibold text-[#3D322A] placeholder:text-[#B0A293] resize-none select-text"
+              />
+            </div>
+
+            {/* Lightweight Grown-up Gate before posting to public GitHub */}
+            <div className="bg-[#FAF5EC] border border-[#EAE0D0] rounded-2xl px-3.5 py-2.5 flex items-center justify-between gap-3">
+              <label
+                htmlFor="parent-gate"
+                className="text-xs font-display font-bold text-[#6E6054]"
+              >
+                Grown-up check (for public GitHub): 4 + 5 =
+              </label>
+              <input
+                id="parent-gate"
+                type="text"
+                inputMode="numeric"
+                value={gateAnswer}
+                onChange={(e) => {
+                  setGateAnswer(e.target.value);
+                  setGateError(false);
+                }}
+                placeholder="?"
+                className={`w-16 text-center rounded-xl bg-[#FFFDF9] border-2 px-2 py-1 text-sm font-display font-bold text-[#3D322A] focus:outline-none select-text ${
+                  gateError ? 'border-[#D85A6A] animate-shake' : 'border-[#EAE0D0] focus:border-[#D97757]'
+                }`}
               />
             </div>
 

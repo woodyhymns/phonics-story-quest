@@ -361,18 +361,18 @@ export const MiniBook: React.FC<Props> = ({ unit, onComplete, onWordTapped }) =>
         </button>
       </div>
 
-      {/* Open Two-Page Hardcover Spread */}
+      {/* Open Two-Page Hardcover Spread (activates at md:768px so phone landscape 844x390 also gets side-by-side!) */}
       <div
         key={page.id}
-        className="w-full flex-1 storybook-card rounded-[2.25rem] p-4 sm:p-6 grid grid-cols-1 lg:grid-cols-2 gap-5 lg:gap-7 items-center relative animate-pop"
+        className="w-full flex-1 storybook-card rounded-[2rem] p-3.5 sm:p-5 grid grid-cols-1 md:grid-cols-2 gap-4 md:gap-6 items-center relative animate-pop"
       >
-        {/* Subtle center book crease on landscape tablets */}
-        <div className="hidden lg:block absolute top-6 bottom-6 left-1/2 -translate-x-1/2 w-px bg-gradient-to-b from-transparent via-[#E0D2BC] to-transparent" />
+        {/* Subtle center book crease on landscape tablets & phones */}
+        <div className="hidden md:block absolute top-6 bottom-6 left-1/2 -translate-x-1/2 w-px bg-gradient-to-b from-transparent via-[#E0D2BC] to-transparent" />
 
         {/* Left Page: Full Gouache Illustration Plate */}
         <div className="w-full flex flex-col items-center justify-center">
-          <div className="w-full rounded-3xl overflow-hidden border-2 border-[#EAE0D0] bg-[#FAF5EC] shadow-xs">
-            <Illustration name={page.scene} className="w-full aspect-16/10" />
+          <div className="w-full max-h-[58vh] rounded-3xl overflow-hidden border-2 border-[#EAE0D0] bg-[#FAF5EC] shadow-xs">
+            <Illustration name={page.scene} className="w-full aspect-16/10 max-h-[56vh]" />
           </div>
         </div>
 

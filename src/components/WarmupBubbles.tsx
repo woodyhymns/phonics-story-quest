@@ -139,8 +139,8 @@ export const WarmupBubbles: React.FC<Props> = ({ unit, onComplete }) => {
         </div>
       </div>
 
-      {/* Shuffled Bubbles Grid */}
-      <div className="grid grid-cols-3 gap-6 sm:gap-9 my-6 w-full max-w-2xl">
+      {/* Shuffled Bubbles Grid (compact on short landscape phone screens!) */}
+      <div className="grid grid-cols-3 gap-4 sm:gap-7 my-3 sm:my-6 w-full max-w-2xl">
         {displayBubbles.map((p, idx) => {
           const isTarget = p.letter === target.letter;
           const isHinted = misses >= 2 && isTarget;
@@ -153,14 +153,14 @@ export const WarmupBubbles: React.FC<Props> = ({ unit, onComplete }) => {
               data-bubble-target={isTarget ? 'true' : 'false'}
               onClick={() => handlePick(p.letter)}
               style={{ animationDelay: `${idx * 0.25}s` }}
-              className={`relative aspect-square max-h-36 mx-auto w-full max-w-36 rounded-full border-4 text-[#FFFDF9] font-literacy font-bold flex flex-col items-center justify-center cursor-pointer transition-transform active:scale-90 wood-btn ${
+              className={`relative aspect-square max-h-24 sm:max-h-32 md:max-h-36 mx-auto w-full max-w-24 sm:max-w-32 md:max-w-36 rounded-full border-4 text-[#FFFDF9] font-literacy font-bold flex flex-col items-center justify-center cursor-pointer transition-transform active:scale-90 wood-btn ${
                 BUBBLE_COLORS[idx % BUBBLE_COLORS.length]
               } ${isPoppedTarget ? 'scale-125 opacity-0 transition-all duration-500' : 'animate-float'} ${
                 isWrong ? 'animate-shake' : ''
               } ${isHinted ? 'animate-hint-glow ring-4 ring-[#E6A93B]' : ''}`}
             >
-              <div className="absolute top-3.5 left-5 w-7 h-3.5 bg-white/35 rounded-full -rotate-30" />
-              <span className={p.letter.length > 1 ? 'text-4xl sm:text-5xl' : 'text-6xl'}>
+              <div className="absolute top-2.5 left-4 w-5 sm:w-7 h-2.5 sm:h-3.5 bg-white/35 rounded-full -rotate-30" />
+              <span className={p.letter.length > 1 ? 'text-3xl sm:text-5xl' : 'text-4xl sm:text-6xl'}>
                 {p.letter}
               </span>
               {p.isVowel && (

@@ -151,25 +151,25 @@ export function App() {
 
   return (
     <div className="min-h-screen flex flex-col">
-      {/* Top Navigation Bar */}
-      <header className="w-full px-2.5 sm:px-6 py-2.5 sm:py-3 flex items-center justify-between gap-2 bg-[#FFFDF9]/90 backdrop-blur-md border-b border-[#EAE0D0] sticky top-0 z-30">
+      {/* Top Navigation Bar: Full tools on Home (wrap-safe on 390px); Clean focus mode inside lessons! */}
+      <header className="w-full px-3 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-2 bg-[#FFFDF9]/92 backdrop-blur-md border-b border-[#EAE0D0] sticky top-0 z-30">
         <div className="flex items-center gap-2 shrink-0">
           {activeUnit ? (
             <button
               onClick={handleGoHome}
-              className="wood-btn bg-[#F3ECE0] hover:bg-[#EAE0D0] text-[#5C4E43] font-display font-bold px-3 sm:px-4 py-2 rounded-2xl flex items-center gap-1.5 cursor-pointer"
+              className="wood-btn bg-[#F3ECE0] hover:bg-[#EAE0D0] text-[#5C4E43] font-display font-bold px-3 sm:px-4 py-1.5 sm:py-2 rounded-2xl flex items-center gap-1.5 cursor-pointer text-sm sm:text-base"
               aria-label="Map"
             >
-              <Home className="w-5 h-5" />
-              <span className="hidden sm:inline">Map</span>
+              <Home className="w-4 h-4 sm:w-5 sm:h-5" />
+              <span>Map</span>
             </button>
           ) : (
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-2xl bg-[#D97757] flex items-center justify-center text-[#FFFDF9] font-display font-bold text-xl shadow-xs">
+            <div className="flex items-center gap-2.5">
+              <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-2xl bg-[#D97757] flex items-center justify-center text-[#FFFDF9] font-display font-bold text-lg sm:text-xl shadow-xs">
                 Aa
               </div>
               <div>
-                <h1 className="font-display font-bold text-lg sm:text-xl text-[#3D322A] leading-tight">
+                <h1 className="font-display font-bold text-base sm:text-xl text-[#3D322A] leading-tight">
                   Phonics Story Quest
                 </h1>
                 <p className="text-xs font-semibold text-[#9A8B7C] hidden sm:block">
@@ -180,143 +180,123 @@ export function App() {
           )}
         </div>
 
-        {/* Center: Stage Stepper */}
-        {activeUnit && (
-          <div className="hidden md:flex items-center gap-1.5 bg-[#FAF5EC] px-2.5 py-1.5 rounded-2xl border border-[#EAE0D0]">
-            {STAGE_ITEMS.map(({ id, name, Icon }) => {
-              const isCurrent = stage === id;
-              const isDone = (progress.completedStages[activeUnit.id] ?? []).includes(id);
-              return (
-                <button
-                  key={id}
-                  onClick={() => {
-                    stopCurrentSpeech();
-                    setStage(id);
-                  }}
-                  className={`px-3.5 py-1.5 rounded-xl font-display font-bold text-sm flex items-center gap-1.5 transition-all cursor-pointer ${
-                    isCurrent
-                      ? 'bg-[#D97757] text-[#FFFDF9] shadow-xs'
-                      : isDone
-                      ? 'bg-[#E8F3EC] text-[#4C7A5C]'
-                      : 'text-[#8A7B6E] hover:bg-[#F3ECE0]'
-                  }`}
-                >
-                  <Icon className="w-4 h-4" />
-                  <span>{name}</span>
-                </button>
-              );
-            })}
+        {/* Inside a lesson: ONLY show 4-step Stage Stepper + Stars (zero clutter!) */}
+        {activeUnit ? (
+          <>
+            <div className="flex items-center gap-1 bg-[#FAF5EC] px-2 py-1 rounded-2xl border border-[#EAE0D0]">
+              {STAGE_ITEMS.map(({ id, name, Icon }) => {
+                const isCurrent = stage === id;
+                const isDone = (progress.completedStages[activeUnit.id] ?? []).includes(id);
+                return (
+                  <button
+                    key={id}
+                    onClick={() => {
+                      stopCurrentSpeech();
+                      setStage(id);
+                    }}
+                    className={`px-2.5 sm:px-3.5 py-1.5 rounded-xl font-display font-bold text-xs sm:text-sm flex items-center gap-1 transition-all cursor-pointer ${
+                      isCurrent
+                        ? 'bg-[#D97757] text-[#FFFDF9] shadow-xs'
+                        : isDone
+                        ? 'bg-[#E8F3EC] text-[#4C7A5C]'
+                        : 'text-[#8A7B6E] hover:bg-[#F3ECE0]'
+                    }`}
+                  >
+                    <Icon className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+                    <span className="hidden xs:inline sm:inline">{name}</span>
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="flex items-center gap-1 bg-[#FAF0DC] px-3 py-1.5 rounded-2xl border border-[#EED9B0] shrink-0">
+              <Star className="w-4 h-4 text-[#E6A93B] fill-[#E6A93B]" />
+              <span className="font-display font-bold text-[#8A611C] text-sm">{totalStars}</span>
+            </div>
+          </>
+        ) : (
+          /* Home Bookshelf Controls — wraps cleanly on 390px mobile, never clips off right edge! */
+          <div className="flex flex-wrap items-center justify-end gap-1.5 sm:gap-2">
+            <button
+              onClick={() => {
+                stopCurrentSpeech();
+                setShowRaz(true);
+              }}
+              className="wood-btn bg-[#E8F3EC] hover:bg-[#D6EAD9] text-[#4C7A5C] font-display font-bold px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-2xl flex items-center gap-1.5 cursor-pointer text-xs sm:text-sm"
+              title="RAZ Companion"
+            >
+              <BookOpenCheck className="w-4 h-4" />
+              <span>RAZ</span>
+            </button>
+
+            <button
+              onClick={() => {
+                stopCurrentSpeech();
+                setShowPracticeWords(true);
+              }}
+              className="wood-btn bg-[#FAF5EC] hover:bg-[#F3ECE0] text-[#5C4E43] font-display font-bold px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-2xl border border-[#EAE0D0] flex items-center gap-1.5 cursor-pointer text-xs sm:text-sm"
+              title="My Practice Words"
+            >
+              <BookMarked className="w-4 h-4 text-[#6395B8]" />
+              <span className="hidden md:inline">Words</span>
+              {tappedWords.length > 0 && (
+                <span className="bg-[#6395B8] text-white text-[11px] font-bold px-1.5 py-0.5 rounded-full">
+                  {tappedWords.length}
+                </span>
+              )}
+            </button>
+
+            <button
+              onClick={() => {
+                stopCurrentSpeech();
+                setShowBlendingBoard(true);
+              }}
+              className="wood-btn bg-[#EBF3F8] hover:bg-[#DCEAF4] text-[#446D8A] font-display font-bold px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-2xl flex items-center gap-1.5 cursor-pointer text-xs sm:text-sm"
+              title="Blending Board"
+            >
+              <Layers className="w-4 h-4" />
+              <span className="hidden md:inline">Board</span>
+            </button>
+
+            <div className="flex items-center gap-1 bg-[#FAF0DC] px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-2xl border border-[#EED9B0]">
+              <Star className="w-4 h-4 text-[#E6A93B] fill-[#E6A93B]" />
+              <span className="font-display font-bold text-[#8A611C] text-xs sm:text-sm">{totalStars}</span>
+            </div>
+
+            <button
+              onClick={() => setShowStickers(true)}
+              className="wood-btn bg-[#FBF0F2] hover:bg-[#F5E0E4] text-[#B85A69] font-display font-bold px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-2xl flex items-center gap-1 cursor-pointer text-xs sm:text-sm"
+              title="My Story Meadow"
+            >
+              <Award className="w-4 h-4" />
+              <span className="hidden md:inline">Meadow</span>
+              <span className="bg-[#D87A88] text-white text-[11px] font-bold px-1.5 py-0.5 rounded-full">
+                {progress.stickers.length}/{UNITS.length}
+              </span>
+            </button>
+
+            <button
+              onClick={() => setShowParentModal(true)}
+              className="bg-[#F3ECE0] hover:bg-[#EAE0D0] text-[#6E6054] font-display font-bold px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-2xl flex items-center gap-1.5 text-xs sm:text-sm cursor-pointer"
+              title="Parent Guide"
+              aria-label="Guide"
+            >
+              <BookHeart className="w-4 h-4 text-[#D97757]" />
+              <span className="hidden lg:inline">Guide</span>
+            </button>
+
+            <button
+              onClick={() => setShowFeedback(true)}
+              className="bg-[#F3ECE0] hover:bg-[#EAE0D0] text-[#6E6054] font-display font-bold px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-2xl flex items-center gap-1.5 text-xs sm:text-sm cursor-pointer"
+              title="Share Feedback"
+              aria-label="Feedback"
+            >
+              <MessageSquareHeart className="w-4 h-4 text-[#6B9B7B]" />
+              <span className="hidden lg:inline">Feedback</span>
+            </button>
           </div>
         )}
-
-        {/* Right Controls */}
-        <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
-          <button
-            onClick={() => {
-              stopCurrentSpeech();
-              setShowRaz(true);
-            }}
-            className="wood-btn bg-[#E8F3EC] hover:bg-[#D6EAD9] text-[#4C7A5C] font-display font-bold px-2.5 sm:px-3 py-2 rounded-2xl flex items-center gap-1.5 cursor-pointer text-sm"
-            title="RAZ Companion"
-          >
-            <BookOpenCheck className="w-4 h-4" />
-            <span className="hidden sm:inline">RAZ</span>
-          </button>
-
-          <button
-            onClick={() => {
-              stopCurrentSpeech();
-              setShowPracticeWords(true);
-            }}
-            className="wood-btn bg-[#FAF5EC] hover:bg-[#F3ECE0] text-[#5C4E43] font-display font-bold px-2.5 sm:px-3 py-2 rounded-2xl border border-[#EAE0D0] flex items-center gap-1.5 cursor-pointer text-sm"
-            title="My Practice Words"
-          >
-            <BookMarked className="w-4 h-4 text-[#6395B8]" />
-            <span className="hidden lg:inline">Words</span>
-            {tappedWords.length > 0 && (
-              <span className="bg-[#6395B8] text-white text-xs font-bold px-1.5 py-0.5 rounded-full">
-                {tappedWords.length}
-              </span>
-            )}
-          </button>
-
-          <button
-            onClick={() => {
-              stopCurrentSpeech();
-              setShowBlendingBoard(true);
-            }}
-            className="wood-btn bg-[#EBF3F8] hover:bg-[#DCEAF4] text-[#446D8A] font-display font-bold px-2.5 sm:px-3.5 py-2 rounded-2xl flex items-center gap-1.5 cursor-pointer text-sm"
-            title="Blending Board"
-          >
-            <Layers className="w-4 h-4" />
-            <span className="hidden sm:inline">Board</span>
-          </button>
-
-          <div className="flex items-center gap-1 bg-[#FAF0DC] px-2.5 sm:px-3.5 py-2 rounded-2xl border border-[#EED9B0]">
-            <Star className="w-4 h-4 text-[#E6A93B] fill-[#E6A93B]" />
-            <span className="font-display font-bold text-[#8A611C] text-sm">{totalStars}</span>
-          </div>
-
-          <button
-            onClick={() => setShowStickers(true)}
-            className="wood-btn bg-[#FBF0F2] hover:bg-[#F5E0E4] text-[#B85A69] font-display font-bold px-2.5 sm:px-3.5 py-2 rounded-2xl flex items-center gap-1.5 cursor-pointer text-sm"
-          >
-            <Award className="w-4 h-4" />
-            <span className="hidden sm:inline">Meadow</span>
-            <span className="bg-[#D87A88] text-white text-xs font-bold px-1.5 py-0.5 rounded-full">
-              {progress.stickers.length}/{UNITS.length}
-            </span>
-          </button>
-
-          <button
-            onClick={() => setShowParentModal(true)}
-            className="bg-[#F3ECE0] hover:bg-[#EAE0D0] text-[#6E6054] font-display font-bold px-2.5 sm:px-3 py-2 rounded-2xl flex items-center gap-1.5 text-sm cursor-pointer"
-            title="Parent Guide"
-          >
-            <BookHeart className="w-4 h-4 text-[#D97757]" />
-            <span className="hidden sm:inline">Guide</span>
-          </button>
-
-          <button
-            onClick={() => setShowFeedback(true)}
-            className="bg-[#F3ECE0] hover:bg-[#EAE0D0] text-[#6E6054] font-display font-bold px-2.5 sm:px-3 py-2 rounded-2xl flex items-center gap-1.5 text-sm cursor-pointer"
-            title="Share Feedback"
-            aria-label="Feedback"
-          >
-            <MessageSquareHeart className="w-4 h-4 text-[#6B9B7B]" />
-            <span className="hidden lg:inline">Feedback</span>
-          </button>
-        </div>
       </header>
-
-      {/* Mobile Stage Stepper */}
-      {activeUnit && (
-        <div className="flex md:hidden items-center justify-center gap-1.5 px-3 py-2 bg-[#FFFDF9]/75 border-b border-[#EAE0D0] overflow-x-auto">
-          {STAGE_ITEMS.map(({ id, name, Icon }) => {
-            const isCurrent = stage === id;
-            const isDone = (progress.completedStages[activeUnit.id] ?? []).includes(id);
-            return (
-              <button
-                key={id}
-                onClick={() => {
-                  stopCurrentSpeech();
-                  setStage(id);
-                }}
-                className={`px-3 py-1.5 rounded-xl font-display font-bold text-xs flex items-center gap-1 whitespace-nowrap cursor-pointer ${
-                  isCurrent
-                    ? 'bg-[#D97757] text-white'
-                    : isDone
-                    ? 'bg-[#E8F3EC] text-[#4C7A5C]'
-                    : 'bg-[#FAF5EC] text-[#8A7B6E]'
-                }`}
-              >
-                <Icon className="w-3.5 h-3.5" />
-                <span>{name}</span>
-              </button>
-            );
-          })}
-        </div>
-      )}
 
       {/* Main Content */}
       <main className="flex-1 flex flex-col justify-center py-4 sm:py-6">

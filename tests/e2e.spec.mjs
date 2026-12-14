@@ -135,10 +135,10 @@ async function run() {
   }
   await page.getByRole('button', { name: /Finish Book/i }).click();
   await page.waitForTimeout(600);
-  // Story Studio: switch to Write It tab, then Collect Sticker
+  // Story Studio: switch to Write It tab, then Skip/Collect Sticker
   await page.getByRole('button', { name: /Write It/i }).click();
   await page.waitForTimeout(250);
-  await page.getByRole('button', { name: /Collect Sticker/i }).click();
+  await page.getByRole('button', { name: /Sticker/i }).click();
   await page.waitForTimeout(600);
   await page.getByRole('button', { name: /Back to Map/i }).click();
   await page.waitForTimeout(300);
@@ -222,6 +222,22 @@ async function run() {
     await page.getByRole('button', { name: /Map/i }).click();
     await page.waitForTimeout(200);
     console.log(`   ✓ Unit ${u + 1} (${title}): all 4 stages & all 6 storybook pages verified!`);
+  }
+
+  // 5. Multi-viewport mobile overflow check (390x844 phone portrait + 844x390 phone landscape)
+  for (const vp of [
+    { name: 'phone-portrait', width: 390, height: 844 },
+    { name: 'phone-landscape', width: 844, height: 390 },
+  ]) {
+    await page.setViewportSize({ width: vp.width, height: vp.height });
+    await page.waitForTimeout(250);
+    const overflow = await page.evaluate(
+      () => document.documentElement.scrollWidth > document.documentElement.clientWidth
+    );
+    if (overflow) {
+      throw new Error(`Horizontal overflow detected on ${vp.name} (${vp.width}x${vp.height})!`);
+    }
+    console.log(`   ✓ Viewport ${vp.name} (${vp.width}x${vp.height}): 0 horizontal overflow!`);
   }
 
   await browser.close();
