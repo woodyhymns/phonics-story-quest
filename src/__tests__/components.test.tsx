@@ -226,18 +226,42 @@ describe('Core Phonics Interactive Components (UT)', () => {
     expect(screen.getByText(/Hear "duck"/i)).toBeInTheDocument();
   });
 
-  it('App: preserves tappedWords in localStorage when completing a stage (regression for P0 #2)', () => {
+  it('App: skipping does not award unearned stars; completing preserves tappedWords & shows Continue', async () => {
+    vi.useFakeTimers();
     localStorage.setItem(
       'phonics_adventure_progress_v1',
       JSON.stringify({ completedStages: {}, stickers: [], tappedWords: ['cat', 'hat'] })
     );
-    render(<App />);
-    // Open Unit 1 and skip Warmup -> completes stage 0
+    const { container } = render(<App />);
+
+    // Open Unit 1 and click Skip to Blend -> advances WITHOUT awarding star!
     fireEvent.click(screen.getByText('The Fat Cat'));
     fireEvent.click(screen.getByRole('button', { name: /Skip to Blend/i }));
+    expect(screen.getByText('Slide & Blend')).toBeInTheDocument();
+    const afterSkip = JSON.parse(localStorage.getItem('phonics_adventure_progress_v1') || '{}');
+    expect(afterSkip.completedStages[UNITS[0].id] ?? []).toEqual([]);
+
+    // Go back to Sounds via stepper (verifying aria-label="Sounds") and actually complete all 6 bubbles!
+    fireEvent.click(screen.getByRole('button', { name: /^Sounds$/i }));
+    for (let r = 0; r < 6; r++) {
+      const targetBtn = container.querySelector('button[data-bubble-target="true"]') as HTMLElement;
+      fireEvent.click(targetBtn);
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(950);
+      });
+    }
 
     const saved = JSON.parse(localStorage.getItem('phonics_adventure_progress_v1') || '{}');
     expect(saved.tappedWords).toEqual(['cat', 'hat']);
     expect(saved.completedStages[UNITS[0].id]).toContain(0);
+
+    // Return to Map -> Unit 1 now shows "Continue" and Escape closes modals
+    fireEvent.click(screen.getByRole('button', { name: /Map/i }));
+    expect(screen.getByText('Continue')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Guide/i }));
+    expect(screen.getByText('Parent Guide')).toBeInTheDocument();
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(screen.queryByText('Parent Guide')).not.toBeInTheDocument();
+    vi.useRealTimers();
   });
 });

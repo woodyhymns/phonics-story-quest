@@ -121,12 +121,28 @@ export function App() {
 
   const handleOpenUnit = (unit: PhonicsUnit) => {
     playPopSfx();
+    const done = progress.completedStages[unit.id] ?? [];
+    const nextStage: Stage = ([0, 1, 2, 3] as Stage[]).find((s) => !done.includes(s)) ?? 0;
     setActiveUnit(unit);
-    setStage(0);
+    setStage(nextStage);
     if (typeof window !== 'undefined' && window.history?.pushState) {
       window.history.pushState({ unitId: unit.id }, '');
     }
   };
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      if (showParentModal) setShowParentModal(false);
+      else if (showStickers) setShowStickers(false);
+      else if (showBlendingBoard) setShowBlendingBoard(false);
+      else if (showFeedback) setShowFeedback(false);
+      else if (showPracticeWords) setShowPracticeWords(false);
+      else if (showRaz) setShowRaz(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [showParentModal, showStickers, showBlendingBoard, showFeedback, showPracticeWords, showRaz]);
 
   useEffect(() => {
     const onPopState = () => {
@@ -151,6 +167,16 @@ export function App() {
       setStage((finishedStage + 1) as Stage);
     } else {
       markStageDone(activeUnit.id, 3, activeUnit.stickerId);
+      setActiveUnit(null);
+    }
+  };
+
+  const handleStageSkip = (skippedStage: Stage) => {
+    if (!activeUnit) return;
+    stopCurrentSpeech();
+    if (skippedStage < 3) {
+      setStage((skippedStage + 1) as Stage);
+    } else {
       setActiveUnit(null);
     }
   };
@@ -217,6 +243,8 @@ export function App() {
                 return (
                   <button
                     key={id}
+                    aria-label={name}
+                    aria-current={isCurrent ? 'step' : undefined}
                     onClick={() => {
                       stopCurrentSpeech();
                       setStage(id);
@@ -407,7 +435,7 @@ export function App() {
                           className={`wood-btn w-full py-2.5 rounded-2xl ${accent.btn} text-[#FFFDF9] font-display font-bold text-base flex items-center justify-center gap-2`}
                         >
                           <Play className="w-4 h-4 fill-[#FFFDF9]" />
-                          {hasSticker ? 'Read Again' : 'Start'}
+                          {hasSticker ? 'Read Again' : doneCount > 0 ? 'Continue' : 'Start'}
                         </div>
                       </button>
                     );
@@ -426,6 +454,7 @@ export function App() {
                 key={`${activeUnit.id}-0`}
                 unit={activeUnit}
                 onComplete={() => handleStageComplete(0)}
+                onSkip={() => handleStageSkip(0)}
               />
             )}
             {stage === 1 && (
@@ -433,6 +462,7 @@ export function App() {
                 key={`${activeUnit.id}-1`}
                 unit={activeUnit}
                 onComplete={() => handleStageComplete(1)}
+                onSkip={() => handleStageSkip(1)}
               />
             )}
             {stage === 2 && (
@@ -440,6 +470,7 @@ export function App() {
                 key={`${activeUnit.id}-2`}
                 unit={activeUnit}
                 onComplete={() => handleStageComplete(2)}
+                onSkip={() => handleStageSkip(2)}
               />
             )}
             {stage === 3 && (
@@ -448,6 +479,7 @@ export function App() {
                 unit={activeUnit}
                 onUnlockSticker={() => markStageDone(activeUnit.id, 3, activeUnit.stickerId)}
                 onComplete={() => handleStageComplete(3)}
+                onSkip={() => handleStageSkip(3)}
                 onWordTapped={handleRecordTappedWord}
               />
             )}

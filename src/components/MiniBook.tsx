@@ -36,15 +36,17 @@ const TIMINGS = timingsData as unknown as Record<string, [number, number][]>;
 interface Props {
   unit: PhonicsUnit;
   onComplete: () => void;
+  onSkip?: () => void;
   onUnlockSticker?: () => void;
   onWordTapped?: (word: string) => void;
 }
 
-export const MiniBook: React.FC<Props> = ({ unit, onComplete, onUnlockSticker, onWordTapped }) => {
+export const MiniBook: React.FC<Props> = ({ unit, onComplete, onSkip, onUnlockSticker, onWordTapped }) => {
   const [phase, setPhase] = useState<'heart' | 'book' | 'studio' | 'celebrate'>('heart');
   const [tappedHeart, setTappedHeart] = useState<Record<string, boolean>>({});
 
   const [pageIdx, setPageIdx] = useState(0);
+  const [visitedPages, setVisitedPages] = useState<Record<number, boolean>>({ 0: true });
   const [stampedPages, setStampedPages] = useState<Record<number, boolean>>({});
   const [soundOutMode, setSoundOutMode] = useState(false);
   const [activeTokenIdx, setActiveTokenIdx] = useState<number | null>(null);
@@ -239,15 +241,27 @@ export const MiniBook: React.FC<Props> = ({ unit, onComplete, onUnlockSticker, o
     }
   };
 
+  useEffect(() => {
+    if (phase === 'book') {
+      setVisitedPages((prev) => (prev[pageIdx] ? prev : { ...prev, [pageIdx]: true }));
+    }
+  }, [phase, pageIdx]);
+
+  const readAllPages = Object.keys(visitedPages).length >= unit.story.length;
+
   const handleFinishStudio = () => {
-    onUnlockSticker?.();
-    playFanfareSfx();
-    confetti({
-      particleCount: 110,
-      spread: 75,
-      colors: ['#D97757', '#6B9B7B', '#E6A93B', '#D87A88', '#6395B8'],
-      origin: { y: 0.6 },
-    });
+    if (readAllPages) {
+      onUnlockSticker?.();
+      playFanfareSfx();
+      confetti({
+        particleCount: 110,
+        spread: 75,
+        colors: ['#D97757', '#6B9B7B', '#E6A93B', '#D87A88', '#6395B8'],
+        origin: { y: 0.6 },
+      });
+    } else {
+      playSuccessSfx();
+    }
     setPhase('celebrate');
     setTimeout(() => {
       playPrompt('you_did_it', 'Awesome! You read the whole book!');
@@ -343,7 +357,9 @@ export const MiniBook: React.FC<Props> = ({ unit, onComplete, onUnlockSticker, o
           </div>
           <p className="text-lg font-display font-bold text-[#6B9B7B] flex items-center gap-2">
             <Star className="w-5 h-5 text-[#E6A93B] fill-[#E6A93B]" />
-            New Friend in Your Meadow: {unit.stickerName}
+            {readAllPages
+              ? `New Friend in Your Meadow: ${unit.stickerName}`
+              : `Read all ${unit.story.length} pages to invite ${unit.stickerName} to your meadow!`}
           </p>
           {/* Dialogic Reading Conversation Prompt */}
           <div className="w-full bg-[#FAF5EC] border-2 border-[#EAE0D0] rounded-2xl px-5 py-3.5 text-left flex items-start gap-3">
@@ -358,7 +374,7 @@ export const MiniBook: React.FC<Props> = ({ unit, onComplete, onUnlockSticker, o
             </div>
           </div>
           <button
-            onClick={onComplete}
+            onClick={() => (readAllPages ? onComplete() : (onSkip ?? onComplete)())}
             className="wood-btn mt-2 bg-[#D97757] text-[#FFFDF9] font-display font-bold text-xl px-10 py-4 rounded-3xl flex items-center gap-2.5 cursor-pointer"
           >
             <Map className="w-6 h-6" />

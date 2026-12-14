@@ -289,6 +289,9 @@ async function run() {
     const title = unitTitles[u];
     await page.getByRole('button', { name: new RegExp(title, 'i') }).click();
     await page.waitForTimeout(200);
+    // Ensure we start from Stage 0 (Sounds) even if this unit has partial Continue progress
+    await page.locator('header').getByRole('button', { name: /^Sounds$/i }).click();
+    await page.waitForTimeout(150);
     await page.getByRole('button', { name: /Skip to Blend/i }).click();
     await page.waitForTimeout(200);
 
@@ -335,9 +338,10 @@ async function run() {
     console.log(`   ✓ Unit ${u + 1} (${title}): all 4 stages & all 6 storybook pages verified!`);
   }
 
-  // 6. Multi-Viewport Layout Geometry Gate (390x844 phone portrait + 1024x768 tablet narrow)
-  console.log('3. Running multi-viewport layout geometry checks (390x844, 1024x768)...');
+  // 6. Multi-Viewport Layout Geometry Gate (320px ultra-narrow, 390x844 phone portrait, 1024x768 tablet narrow)
+  console.log('3. Running multi-viewport layout geometry checks (320x568, 390x844, 1024x768)...');
   for (const vp of [
+    { name: 'phone-320', width: 320, height: 568 },
     { name: 'phone-portrait', width: 390, height: 844 },
     { name: 'tablet-narrow', width: 1024, height: 768 },
   ]) {
@@ -358,9 +362,11 @@ async function run() {
       await page.waitForTimeout(200);
     }
 
-    // Enter Unit 1 and check Sounds, Blend, and Sound Boxes geometry!
-    await page.getByRole('button', { name: /The Fat Cat/i }).click();
+    // Enter Unit 6 (4-letter Magic E "cake") to verify Sounds, Blend (4 cards!), and Sound Boxes geometry!
+    await page.getByRole('button', { name: /Cake by the Lake/i }).click();
     await page.waitForTimeout(250);
+    await page.locator('header').getByRole('button', { name: /^Sounds$/i }).click();
+    await page.waitForTimeout(150);
     await assertLayoutClean(page, `Sounds ${vp.name}`);
 
     await page.getByRole('button', { name: /Skip to Blend/i }).click();

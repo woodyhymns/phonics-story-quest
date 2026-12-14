@@ -15,11 +15,12 @@ import {
 interface Props {
   unit: PhonicsUnit;
   onComplete: () => void;
+  onSkip?: () => void;
 }
 
 const VOWEL_GRAPHEMES = new Set(['a', 'e', 'i', 'o', 'u', 'ee', 'oo', 'ar', 'or']);
 
-export const WordBuilder: React.FC<Props> = ({ unit, onComplete }) => {
+export const WordBuilder: React.FC<Props> = ({ unit, onComplete, onSkip }) => {
   const challengeWords = useMemo(() => unit.words.slice(0, 4), [unit.words]);
 
   const [idx, setIdx] = useState(0);
@@ -191,8 +192,8 @@ export const WordBuilder: React.FC<Props> = ({ unit, onComplete }) => {
         </div>
 
         {/* Dynamic 2, 3, or 4 Connected Elkonin Sound Boxes */}
-        <div className="flex flex-col items-center gap-4">
-          <div className="flex items-center gap-2.5 sm:gap-3 bg-[#F3ECE0] p-3 rounded-[2rem] border border-[#E3D7C5]">
+        <div className="flex flex-col items-center gap-4 max-w-full">
+          <div className="flex items-center gap-2 sm:gap-3 bg-[#F3ECE0] p-2.5 sm:p-3 rounded-[2rem] border border-[#E3D7C5]">
             {filled.map((char, sIdx) => {
               const isCurrent = sIdx === nextSlot && !solved;
               const isListening = listeningBoxIdx === sIdx || listeningBoxIdx === letterCount;
@@ -206,9 +207,9 @@ export const WordBuilder: React.FC<Props> = ({ unit, onComplete }) => {
                     playPhoneme(current.soundKeys?.[sIdx] ?? current.letters[sIdx]);
                   }}
                   className={`${
-                    letterCount === 4 ? 'w-18 h-20 sm:w-22 sm:h-24' : 'w-24 h-24 sm:w-28 sm:h-28'
+                    letterCount === 4 ? 'w-14 h-16 sm:w-22 sm:h-24' : 'w-20 h-20 sm:w-28 sm:h-28'
                   } ${
-                    isMulti ? 'text-3xl sm:text-4xl' : letterCount === 4 ? 'text-4xl sm:text-5xl' : 'text-5xl sm:text-6xl'
+                    isMulti ? 'text-2xl sm:text-4xl' : letterCount === 4 ? 'text-3xl sm:text-5xl' : 'text-4xl sm:text-6xl'
                   } rounded-2xl border-3 flex flex-col items-center justify-center font-literacy font-bold transition-all cursor-pointer ${
                     char
                       ? isSilent
@@ -272,7 +273,7 @@ export const WordBuilder: React.FC<Props> = ({ unit, onComplete }) => {
         <button
           onClick={() => {
             clearTimers();
-            onComplete();
+            (onSkip ?? onComplete)();
           }}
           className="text-[#9A8B7C] hover:text-[#3D322A] text-sm font-bold flex items-center gap-1 px-3 py-1 rounded-xl cursor-pointer transition-colors"
         >

@@ -10,8 +10,14 @@ interface Props {
 
 export const PracticeWordsModal: React.FC<Props> = ({ words, onRemoveWord, onClose }) => {
   return (
-    <div className="fixed inset-0 z-50 bg-[#3D322A]/45 backdrop-blur-xs flex items-center justify-center p-4">
-      <div className="storybook-card rounded-[2.25rem] max-w-xl w-full p-6 animate-pop max-h-[85vh] overflow-y-auto">
+    <div
+      onClick={onClose}
+      className="fixed inset-0 z-50 bg-[#3D322A]/45 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4"
+    >
+      <div
+        onClick={(e) => e.stopPropagation()}
+        className="storybook-card rounded-[2.25rem] max-w-xl w-full p-6 animate-pop max-h-[85vh] overflow-y-auto"
+      >
         <div className="flex items-center justify-between mb-4">
           <div className="flex items-center gap-2.5 text-[#6395B8]">
             <BookMarked className="w-6 h-6" />

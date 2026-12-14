@@ -14,11 +14,12 @@ import {
 interface Props {
   unit: PhonicsUnit;
   onComplete: () => void;
+  onSkip?: () => void;
 }
 
 const VOWEL_GRAPHEMES = new Set(['a', 'e', 'i', 'o', 'u', 'ee', 'oo', 'ar', 'or']);
 
-export const BlendingTrain: React.FC<Props> = ({ unit, onComplete }) => {
+export const BlendingTrain: React.FC<Props> = ({ unit, onComplete, onSkip }) => {
   const [wordIdx, setWordIdx] = useState(0);
   const [activeLetterIdx, setActiveLetterIdx] = useState<number>(-1);
   const [hasBlended, setHasBlended] = useState(false);
@@ -177,8 +178,8 @@ export const BlendingTrain: React.FC<Props> = ({ unit, onComplete }) => {
       </div>
 
       {/* Blending Board + Left-to-Right Slider */}
-      <div className="w-full storybook-card rounded-[2rem] p-5 sm:p-6 flex flex-col items-center gap-5">
-        <div className="flex items-center justify-center gap-3 sm:gap-5">
+      <div className="w-full storybook-card rounded-[2rem] p-4 sm:p-6 flex flex-col items-center gap-5">
+        <div className="flex items-center justify-center gap-2 sm:gap-5 w-full">
           {current.letters.map((letter, idx) => {
             const isSilent = current.soundKeys?.[idx] === 'silent';
             const isVowel = VOWEL_GRAPHEMES.has(letter) && !isSilent;
@@ -192,10 +193,10 @@ export const BlendingTrain: React.FC<Props> = ({ unit, onComplete }) => {
                 key={`${wordIdx}-${idx}`}
                 onClick={() => handleTapLetter(letter, idx)}
                 className={`wood-btn relative ${
-                  letterCount === 4 ? 'w-20 h-22 sm:w-24 sm:h-26' : 'w-24 h-24 sm:w-28 sm:h-28'
+                  letterCount === 4 ? 'w-16 h-20 sm:w-24 sm:h-26' : 'w-20 h-22 sm:w-28 sm:h-28'
                 } ${
-                  letter.length > 1 ? 'text-4xl sm:text-5xl' : letterCount === 4 ? 'text-5xl sm:text-6xl' : 'text-6xl'
-                } rounded-3xl font-literacy font-bold flex flex-col items-center justify-center cursor-pointer transition-transform ${
+                  letter.length > 1 ? 'text-3xl sm:text-5xl' : letterCount === 4 ? 'text-4xl sm:text-6xl' : 'text-5xl sm:text-6xl'
+                } rounded-2xl sm:rounded-3xl font-literacy font-bold flex flex-col items-center justify-center cursor-pointer transition-transform ${
                   isSilent
                     ? 'bg-[#9B82B8] text-[#FFFDF9] border-2 border-[#886EA6]'
                     : isVowel
@@ -290,7 +291,7 @@ export const BlendingTrain: React.FC<Props> = ({ unit, onComplete }) => {
         <button
           onClick={() => {
             clearTimers();
-            onComplete();
+            (onSkip ?? onComplete)();
           }}
           className="text-[#9A8B7C] hover:text-[#3D322A] text-sm font-bold flex items-center gap-1 px-3 py-1 rounded-xl cursor-pointer transition-colors"
         >

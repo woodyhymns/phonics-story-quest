@@ -12,6 +12,7 @@ import {
 interface Props {
   unit: PhonicsUnit;
   onComplete: () => void;
+  onSkip?: () => void;
 }
 
 const BUBBLE_COLORS = [
@@ -45,7 +46,7 @@ function buildShuffledOrders(phonemes: PhonemeInfo[]) {
   return { displayBubbles, questionOrder };
 }
 
-export const WarmupBubbles: React.FC<Props> = ({ unit, onComplete }) => {
+export const WarmupBubbles: React.FC<Props> = ({ unit, onComplete, onSkip }) => {
   const { displayBubbles, questionOrder } = useMemo(
     () => buildShuffledOrders(unit.phonemes),
     [unit.phonemes]
@@ -129,17 +130,17 @@ export const WarmupBubbles: React.FC<Props> = ({ unit, onComplete }) => {
 
   return (
     <div className="flex flex-col items-center justify-between h-full max-w-4xl mx-auto px-4 py-2">
-      {/* Header instruction */}
-      <div className="w-full flex items-center justify-between storybook-card rounded-3xl px-6 py-4">
-        <div className="flex items-center gap-4">
+      {/* Header instruction — clean two-row stack on 320px/390px mobile, single-row on tablet */}
+      <div className="w-full flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-4 storybook-card rounded-3xl px-4 sm:px-6 py-3 sm:py-4">
+        <div className="flex items-center justify-between sm:justify-start gap-3 sm:gap-4">
           <button
             onClick={speakTarget}
-            className="wood-btn flex items-center gap-2 bg-[#D97757] text-[#FFFDF9] font-display font-bold text-xl px-6 py-3 rounded-2xl cursor-pointer"
+            className="wood-btn flex items-center gap-2 bg-[#D97757] text-[#FFFDF9] font-display font-bold text-base sm:text-xl px-4 sm:px-6 py-2 sm:py-3 rounded-2xl cursor-pointer shrink-0"
           >
-            <Volume2 className="w-6 h-6" />
+            <Volume2 className="w-5 h-5 sm:w-6 sm:h-6" />
             Listen
           </button>
-          <div>
+          <div className="hidden sm:block">
             <p className="text-[#3D322A] font-display font-bold text-lg sm:text-xl">
               Listen & pop the matching sound
             </p>
@@ -147,8 +148,22 @@ export const WarmupBubbles: React.FC<Props> = ({ unit, onComplete }) => {
               Tap Listen anytime to hear it again
             </p>
           </div>
+          <div className="flex sm:hidden items-center gap-1.5 bg-[#FAF5EC] px-3 py-1.5 rounded-2xl border border-[#EAE0D0] whitespace-nowrap shrink-0">
+            <Sparkles className="w-4 h-4 text-[#E6A93B] shrink-0" />
+            <span className="font-display font-bold text-[#6E6054] text-sm">
+              {round + 1} / {totalRounds}
+            </span>
+          </div>
         </div>
-        <div className="flex items-center gap-1.5 bg-[#FAF5EC] px-3.5 py-2 rounded-2xl border border-[#EAE0D0] whitespace-nowrap shrink-0">
+        <div className="sm:hidden">
+          <p className="text-[#3D322A] font-display font-bold text-base leading-snug">
+            Listen & pop the matching sound
+          </p>
+          <p className="text-[#8A7B6E] text-xs font-semibold">
+            Tap Listen anytime to hear it again
+          </p>
+        </div>
+        <div className="hidden sm:flex items-center gap-1.5 bg-[#FAF5EC] px-3.5 py-2 rounded-2xl border border-[#EAE0D0] whitespace-nowrap shrink-0">
           <Sparkles className="w-5 h-5 text-[#E6A93B] shrink-0" />
           <span className="font-display font-bold text-[#6E6054] text-base sm:text-lg">
             {round + 1} / {totalRounds}
@@ -195,7 +210,7 @@ export const WarmupBubbles: React.FC<Props> = ({ unit, onComplete }) => {
         <button
           onClick={() => {
             clearTimers();
-            onComplete();
+            (onSkip ?? onComplete)();
           }}
           className="text-[#9A8B7C] hover:text-[#3D322A] text-sm font-bold flex items-center gap-1 px-3 py-1.5 rounded-xl cursor-pointer transition-colors"
         >
