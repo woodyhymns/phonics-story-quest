@@ -11,7 +11,7 @@ import {
   BookOpenCheck,
   Shuffle,
 } from 'lucide-react';
-import { RAZ_DECKS, splitIntoSoundChunks } from '../data/razWords';
+import { RAZ_DECKS, RazLevel, splitIntoSoundChunks } from '../data/razWords';
 import {
   playWord,
   playPhoneme,
@@ -47,7 +47,7 @@ function saveList(key: string, list: string[]) {
 
 export const RazCompanionModal: React.FC<Props> = ({ onClose }) => {
   const [tab, setTab] = useState<'decks' | 'custom'>('decks');
-  const [level, setLevel] = useState<'A' | 'B' | 'C'>('A');
+  const [level, setLevel] = useState<RazLevel>('A');
   const [mastered, setMastered] = useState<string[]>(() => loadSet(MASTERED_KEY));
 
   // Quick Quiz state for RAZ Decks
@@ -234,7 +234,7 @@ export const RazCompanionModal: React.FC<Props> = ({ onClose }) => {
                 : 'text-[#6E6054] hover:bg-[#F3ECE0]'
             }`}
           >
-            RAZ Sight Words (A–C)
+            RAZ Sight Words (A–F)
           </button>
           <button
             onClick={() => {
@@ -255,7 +255,7 @@ export const RazCompanionModal: React.FC<Props> = ({ onClose }) => {
           <div className="space-y-4">
             {/* Level Selector + Quiz Button */}
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-1.5">
                 {RAZ_DECKS.map((d) => (
                   <button
                     key={d.level}
@@ -263,7 +263,7 @@ export const RazCompanionModal: React.FC<Props> = ({ onClose }) => {
                       setLevel(d.level);
                       setQuizActive(false);
                     }}
-                    className={`px-4 py-1.5 rounded-2xl font-display font-bold text-sm border-2 cursor-pointer transition-all ${
+                    className={`px-3.5 py-1.5 rounded-2xl font-display font-bold text-sm border-2 cursor-pointer transition-all ${
                       level === d.level
                         ? `${d.accent} text-[#FFFDF9] border-transparent`
                         : 'bg-[#FFFDF9] text-[#6E6054] border-[#EAE0D0]'
