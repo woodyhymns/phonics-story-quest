@@ -1,5 +1,5 @@
-// Offline-first PWA Service Worker for Phonics Story Quest
-const CACHE_NAME = 'phonics-story-quest-v2';
+// Offline-first, weak-network-resilient PWA Service Worker for Phonics Story Quest
+const CACHE_NAME = 'phonics-story-quest-v3';
 
 self.addEventListener('install', (event) => {
   self.skipWaiting();
@@ -17,14 +17,32 @@ self.addEventListener('activate', (event) => {
   self.clients.claim();
 });
 
-// Cache-first for static images, fonts & audio (strictly guarding against HTTP 206 partial responses!)
+function fetchWithTimeout(request, timeoutMs) {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error('network-timeout')), timeoutMs);
+    fetch(request)
+      .then((res) => {
+        clearTimeout(timer);
+        resolve(res);
+      })
+      .catch((err) => {
+        clearTimeout(timer);
+        reject(err);
+      });
+  });
+}
+
+// Cache-first for immutable hashed JS/CSS & static images, fonts, and audio (strictly guarding HTTP 206!)
 self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
   const url = new URL(event.request.url);
   if (url.origin !== self.location.origin) return;
 
-  const isMedia = /\.(jpg|jpeg|png|svg|mp3|ttf|woff2)(\?.*)?$/i.test(url.pathname);
-  if (isMedia) {
+  const isImmutableAsset =
+    /\/assets\/.*\.(js|css|ttf|woff2)(\?.*)?$/i.test(url.pathname) ||
+    /\.(jpg|jpeg|png|svg|mp3|ttf|woff2)(\?.*)?$/i.test(url.pathname);
+
+  if (isImmutableAsset) {
     event.respondWith(
       caches.match(event.request, { ignoreSearch: false }).then(async (cached) => {
         if (cached) return cached;
@@ -50,8 +68,9 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
+  // App shell (index.html / navigation): 2.5s network timeout so weak Wi-Fi never hangs!
   event.respondWith(
-    fetch(event.request)
+    fetchWithTimeout(event.request, 2500)
       .then((res) => {
         if (res.status === 200) {
           const copy = res.clone();

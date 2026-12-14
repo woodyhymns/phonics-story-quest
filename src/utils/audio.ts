@@ -195,6 +195,36 @@ export function playPrompt(promptKey: string, fallbackText?: string): Promise<vo
   return playMp3(`${BASE}audio/prompts/${promptKey}.mp3?${AUDIO_VERSION}`, fallbackText);
 }
 
+const prefetchedUrls = new Set<string>();
+
+/** Quietly warm the Service Worker cache for a unit's phonemes, words, and story sentences. */
+export function prefetchUnitAudio(urls: { phonemes: string[]; words: string[]; sentences: string[] }) {
+  if (typeof window === 'undefined' || typeof fetch !== 'function') return;
+  const all: string[] = [
+    ...urls.phonemes.filter((k) => k !== 'silent').map((k) => `${BASE}audio/phonemes/${k.toLowerCase()}.mp3?${AUDIO_VERSION}`),
+    ...urls.words.map((w) => `${BASE}audio/words/${w.toLowerCase().replace(/[^a-z]/g, '')}.mp3?${AUDIO_VERSION}`),
+    ...urls.sentences.map((id) => `${BASE}audio/sentences/${id}.mp3?${AUDIO_VERSION}`),
+  ];
+  const queue = all.filter((u) => !prefetchedUrls.has(u));
+  queue.forEach((u) => prefetchedUrls.add(u));
+
+  // Fetch gently 3 at a time so we never saturate a weak mobile network
+  let idx = 0;
+  const worker = async () => {
+    while (idx < queue.length) {
+      const url = queue[idx++];
+      try {
+        await fetch(url, { mode: 'same-origin' });
+      } catch {
+        // ignore offline/weak-network prefetch errors
+      }
+    }
+  };
+  for (let i = 0; i < 3; i++) {
+    void worker();
+  }
+}
+
 export async function playBlendSequence(
   letters: string[],
   fullWord: string,

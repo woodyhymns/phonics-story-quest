@@ -27,7 +27,7 @@ import { BlendingBoard } from './components/BlendingBoard';
 import { FeedbackModal } from './components/FeedbackModal';
 import { PracticeWordsModal } from './components/PracticeWordsModal';
 import { RazCompanionModal } from './components/RazCompanionModal';
-import { stopCurrentSpeech, playPopSfx } from './utils/audio';
+import { stopCurrentSpeech, playPopSfx, prefetchUnitAudio } from './utils/audio';
 
 type Stage = 0 | 1 | 2 | 3;
 
@@ -125,6 +125,14 @@ export function App() {
     const nextStage: Stage = ([0, 1, 2, 3] as Stage[]).find((s) => !done.includes(s)) ?? 0;
     setActiveUnit(unit);
     setStage(nextStage);
+    prefetchUnitAudio({
+      phonemes: unit.phonemes.map((p) => p.soundKey ?? p.letter),
+      words: [
+        ...unit.words.map((w) => w.word),
+        ...unit.heartWords.map((hw) => hw.word),
+      ],
+      sentences: unit.story.map((p) => p.id),
+    });
     if (typeof window !== 'undefined' && window.history?.pushState) {
       window.history.pushState({ unitId: unit.id }, '');
     }
@@ -479,6 +487,15 @@ export function App() {
                 unit={activeUnit}
                 onUnlockSticker={() => markStageDone(activeUnit.id, 3, activeUnit.stickerId)}
                 onComplete={() => handleStageComplete(3)}
+                onNextUnit={
+                  UNITS.findIndex((u) => u.id === activeUnit.id) + 1 < UNITS.length
+                    ? () => {
+                        const idx = UNITS.findIndex((u) => u.id === activeUnit.id);
+                        const next = UNITS[idx + 1];
+                        if (next) handleOpenUnit(next);
+                      }
+                    : undefined
+                }
                 onSkip={() => handleStageSkip(3)}
                 onWordTapped={handleRecordTappedWord}
               />

@@ -36,12 +36,20 @@ const TIMINGS = timingsData as unknown as Record<string, [number, number][]>;
 interface Props {
   unit: PhonicsUnit;
   onComplete: () => void;
+  onNextUnit?: () => void;
   onSkip?: () => void;
   onUnlockSticker?: () => void;
   onWordTapped?: (word: string) => void;
 }
 
-export const MiniBook: React.FC<Props> = ({ unit, onComplete, onSkip, onUnlockSticker, onWordTapped }) => {
+export const MiniBook: React.FC<Props> = ({
+  unit,
+  onComplete,
+  onNextUnit,
+  onSkip,
+  onUnlockSticker,
+  onWordTapped,
+}) => {
   const [phase, setPhase] = useState<'heart' | 'book' | 'studio' | 'celebrate'>('heart');
   const [tappedHeart, setTappedHeart] = useState<Record<string, boolean>>({});
 
@@ -55,11 +63,12 @@ export const MiniBook: React.FC<Props> = ({ unit, onComplete, onSkip, onUnlockSt
   // Voice Recorder ("Read Aloud & Hear Yourself!")
   const [isRecording, setIsRecording] = useState(false);
   const [recordings, setRecordings] = useState<Record<number, string>>({});
+  const [recordError, setRecordError] = useState<string | null>(null);
   const [isPlayingBack, setIsPlayingBack] = useState(false);
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const chunksRef = useRef<Blob[]>([]);
   const recordingsRef = useRef<Record<number, string>>({});
-  const voiceAudioRef = useRef<HTMLAudioElement | null>(null);
+  const voiceAudioElRef = useRef<HTMLAudioElement | null>(null);
   const turnTimerRef = useRef<number | null>(null);
   const isMountedRef = useRef(true);
 
@@ -81,9 +90,9 @@ export const MiniBook: React.FC<Props> = ({ unit, onComplete, onSkip, onUnlockSt
       if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
         mediaRecorderRef.current.stop();
       }
-      if (voiceAudioRef.current) {
-        voiceAudioRef.current.pause();
-        voiceAudioRef.current = null;
+      if (voiceAudioElRef.current) {
+        voiceAudioElRef.current.pause();
+        voiceAudioElRef.current.removeAttribute('src');
       }
       stopCurrentSpeech();
       Object.values(recordingsRef.current).forEach((url) => URL.revokeObjectURL(url));
@@ -99,11 +108,11 @@ export const MiniBook: React.FC<Props> = ({ unit, onComplete, onSkip, onUnlockSt
       mediaRecorderRef.current.stop();
       setIsRecording(false);
     }
-    if (voiceAudioRef.current) {
-      voiceAudioRef.current.pause();
-      voiceAudioRef.current = null;
+    if (voiceAudioElRef.current) {
+      voiceAudioElRef.current.pause();
       setIsPlayingBack(false);
     }
+    setRecordError(null);
     stopCurrentSpeech();
     setActiveTokenIdx(null);
     setBlendingLetters(null);
@@ -155,33 +164,81 @@ export const MiniBook: React.FC<Props> = ({ unit, onComplete, onSkip, onUnlockSt
   };
 
   const handleToggleRecord = async () => {
+    setRecordError(null);
     if (isRecording) {
-      mediaRecorderRef.current?.stop();
+      try {
+        if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
+          mediaRecorderRef.current.stop();
+        }
+      } catch {
+        // ignore
+      }
       setIsRecording(false);
       return;
     }
 
     stopCurrentSpeech();
-    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    if (voiceAudioElRef.current) {
+      voiceAudioElRef.current.pause();
+      setIsPlayingBack(false);
+    }
+
+    if (
+      typeof navigator === 'undefined' ||
+      !navigator.mediaDevices ||
+      !navigator.mediaDevices.getUserMedia ||
+      typeof MediaRecorder === 'undefined'
+    ) {
+      setRecordError('Recording is not supported in this browser.');
       return;
     }
 
     try {
       const targetPage = pageIdx;
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const stream = await navigator.mediaDevices.getUserMedia({
+        audio: {
+          echoCancellation: true,
+          noiseSuppression: true,
+          autoGainControl: true,
+        },
+      });
       if (!isMountedRef.current) {
         stream.getTracks().forEach((t) => t.stop());
         return;
       }
-      const recorder = new MediaRecorder(stream);
+
+      // Pick the best MIME type supported by THIS device (iOS/Safari/WeChat use audio/mp4, Chrome uses audio/webm)
+      const preferredTypes = [
+        'audio/mp4',
+        'audio/webm;codecs=opus',
+        'audio/webm',
+        'audio/ogg;codecs=opus',
+      ];
+      const supportedMime =
+        typeof MediaRecorder.isTypeSupported === 'function'
+          ? preferredTypes.find((t) => MediaRecorder.isTypeSupported(t))
+          : undefined;
+
+      const recorder = supportedMime
+        ? new MediaRecorder(stream, { mimeType: supportedMime })
+        : new MediaRecorder(stream);
+
       chunksRef.current = [];
       recorder.ondataavailable = (e) => {
-        if (e.data.size > 0) chunksRef.current.push(e.data);
+        if (e.data && e.data.size > 0) {
+          chunksRef.current.push(e.data);
+        }
       };
       recorder.onstop = () => {
         stream.getTracks().forEach((t) => t.stop());
         if (!isMountedRef.current) return;
-        const blob = new Blob(chunksRef.current, { type: 'audio/webm' });
+        const actualMime =
+          recorder.mimeType || chunksRef.current[0]?.type || supportedMime || 'audio/mp4';
+        const blob = new Blob(chunksRef.current, { type: actualMime });
+        if (blob.size === 0) {
+          setRecordError('No sound captured — please tap Record and speak closer!');
+          return;
+        }
         const url = URL.createObjectURL(blob);
         setRecordings((prev) => {
           if (prev[targetPage]) URL.revokeObjectURL(prev[targetPage]);
@@ -189,32 +246,35 @@ export const MiniBook: React.FC<Props> = ({ unit, onComplete, onSkip, onUnlockSt
         });
       };
       mediaRecorderRef.current = recorder;
-      recorder.start();
+      // 250ms timeslice ensures reliable chunk capture on mobile Android/iOS browsers
+      recorder.start(250);
       setIsRecording(true);
     } catch {
       setIsRecording(false);
+      setRecordError('Please allow microphone access to record your voice.');
     }
   };
 
   const handlePlayMyVoice = () => {
     const url = recordings[pageIdx];
-    if (!url) return;
+    const audioEl = voiceAudioElRef.current;
+    if (!url || !audioEl) return;
     stopCurrentSpeech();
-    if (voiceAudioRef.current) {
-      voiceAudioRef.current.pause();
-    }
-    const audio = new Audio(url);
-    voiceAudioRef.current = audio;
+    setRecordError(null);
+    audioEl.pause();
+    audioEl.src = url;
+    audioEl.volume = 1.0;
+    audioEl.currentTime = 0;
     setIsPlayingBack(true);
-    audio.onended = () => {
-      if (voiceAudioRef.current === audio) voiceAudioRef.current = null;
+    audioEl.onended = () => setIsPlayingBack(false);
+    audioEl.onerror = () => {
       setIsPlayingBack(false);
+      setRecordError('Could not play recording on this device.');
     };
-    audio.onerror = () => {
-      if (voiceAudioRef.current === audio) voiceAudioRef.current = null;
+    audioEl.play().catch(() => {
       setIsPlayingBack(false);
-    };
-    audio.play().catch(() => setIsPlayingBack(false));
+      setRecordError('Tap Hear Me again to play your voice.');
+    });
   };
 
   const handleStampPage = () => {
@@ -236,7 +296,7 @@ export const MiniBook: React.FC<Props> = ({ unit, onComplete, onSkip, onUnlockSt
     } else {
       turnTimerRef.current = window.setTimeout(() => {
         turnTimerRef.current = null;
-        setPhase('studio');
+        triggerCelebration();
       }, 450);
     }
   };
@@ -249,23 +309,52 @@ export const MiniBook: React.FC<Props> = ({ unit, onComplete, onSkip, onUnlockSt
 
   const readAllPages = Object.keys(visitedPages).length >= unit.story.length;
 
-  const handleFinishStudio = () => {
+  const fireCelebrationFireworks = () => {
+    confetti({
+      particleCount: 90,
+      spread: 75,
+      colors: ['#D97757', '#6B9B7B', '#E6A93B', '#D87A88', '#6395B8'],
+      origin: { y: 0.6 },
+    });
+    window.setTimeout(() => {
+      confetti({
+        particleCount: 55,
+        angle: 60,
+        spread: 60,
+        colors: ['#E6A93B', '#D87A88', '#6B9B7B'],
+        origin: { x: 0.1, y: 0.65 },
+      });
+      confetti({
+        particleCount: 55,
+        angle: 120,
+        spread: 60,
+        colors: ['#D97757', '#6395B8', '#E6A93B'],
+        origin: { x: 0.9, y: 0.65 },
+      });
+    }, 320);
+  };
+
+  const triggerCelebration = () => {
     if (readAllPages) {
       onUnlockSticker?.();
       playFanfareSfx();
-      confetti({
-        particleCount: 110,
-        spread: 75,
-        colors: ['#D97757', '#6B9B7B', '#E6A93B', '#D87A88', '#6395B8'],
-        origin: { y: 0.6 },
-      });
+      fireCelebrationFireworks();
+      window.setTimeout(() => {
+        if (isMountedRef.current) {
+          playPrompt('you_did_it', 'Awesome! You read the whole book!');
+        }
+      }, 450);
     } else {
       playSuccessSfx();
     }
     setPhase('celebrate');
-    setTimeout(() => {
-      playPrompt('you_did_it', 'Awesome! You read the whole book!');
-    }, 450);
+  };
+
+  const handleFinishStudio = () => {
+    setPhase('celebrate');
+    if (readAllPages) {
+      fireCelebrationFireworks();
+    }
   };
 
   // Phase 1: Heart Words
@@ -347,10 +436,12 @@ export const MiniBook: React.FC<Props> = ({ unit, onComplete, onSkip, onUnlockSt
         <div className="storybook-card rounded-[2.5rem] p-8 flex flex-col items-center gap-4 w-full">
           <span className="inline-flex items-center gap-1.5 bg-[#FAF0DC] text-[#B87D28] font-display font-bold px-4 py-1.5 rounded-full text-sm">
             <Sparkles className="w-4 h-4" />
-            Book Complete
+            {readAllPages
+              ? 'Book Complete!'
+              : `${Object.keys(visitedPages).length} / ${unit.story.length} Pages Read`}
           </span>
           <h2 className="text-3xl sm:text-4xl font-display font-bold text-[#3D322A]">
-            You read "{unit.title}"!
+            {readAllPages ? `You read "${unit.title}"!` : `Keep exploring "${unit.title}"!`}
           </h2>
           <div className="w-44 h-44 rounded-3xl bg-[#FAF5EC] border-2 border-[#EAE0D0] flex items-center justify-center animate-float my-2 p-2 overflow-hidden">
             <Illustration name={unit.mascot} className="w-full h-full" />
@@ -358,8 +449,8 @@ export const MiniBook: React.FC<Props> = ({ unit, onComplete, onSkip, onUnlockSt
           <p className="text-lg font-display font-bold text-[#6B9B7B] flex items-center gap-2">
             <Star className="w-5 h-5 text-[#E6A93B] fill-[#E6A93B]" />
             {readAllPages
-              ? `New Friend in Your Meadow: ${unit.stickerName}`
-              : `Read all ${unit.story.length} pages to invite ${unit.stickerName} to your meadow!`}
+              ? `Sticker Collected: ${unit.stickerName}`
+              : `Read all ${unit.story.length} pages to collect ${unit.stickerName}!`}
           </p>
           {/* Dialogic Reading Conversation Prompt */}
           <div className="w-full bg-[#FAF5EC] border-2 border-[#EAE0D0] rounded-2xl px-5 py-3.5 text-left flex items-start gap-3">
@@ -373,13 +464,44 @@ export const MiniBook: React.FC<Props> = ({ unit, onComplete, onSkip, onUnlockSt
               </p>
             </div>
           </div>
-          <button
-            onClick={() => (readAllPages ? onComplete() : (onSkip ?? onComplete)())}
-            className="wood-btn mt-2 bg-[#D97757] text-[#FFFDF9] font-display font-bold text-xl px-10 py-4 rounded-3xl flex items-center gap-2.5 cursor-pointer"
-          >
-            <Map className="w-6 h-6" />
-            Back to Map
-          </button>
+          <div className="flex flex-wrap items-center justify-center gap-3 mt-2 w-full">
+            {!readAllPages && (
+              <button
+                onClick={() => {
+                  const firstUnread = unit.story.findIndex((_, i) => !visitedPages[i]);
+                  setPageIdx(firstUnread >= 0 ? firstUnread : 0);
+                  setPhase('book');
+                }}
+                className="wood-btn bg-[#6B9B7B] text-[#FFFDF9] font-display font-bold text-lg px-7 py-3.5 rounded-3xl flex items-center gap-2 cursor-pointer"
+              >
+                <BookOpen className="w-5 h-5" />
+                Finish Missing Pages
+              </button>
+            )}
+            {readAllPages && onNextUnit && (
+              <button
+                onClick={onNextUnit}
+                className="wood-btn bg-[#6B9B7B] text-[#FFFDF9] font-display font-bold text-lg sm:text-xl px-8 py-3.5 rounded-3xl flex items-center gap-2 cursor-pointer"
+              >
+                Next Story
+                <ChevronRight className="w-6 h-6" />
+              </button>
+            )}
+            <button
+              onClick={() => setPhase('studio')}
+              className="wood-btn bg-[#6395B8] text-[#FFFDF9] font-display font-bold text-base sm:text-lg px-6 py-3.5 rounded-3xl flex items-center gap-2 cursor-pointer"
+            >
+              <Wand2 className="w-5 h-5" />
+              Story Studio
+            </button>
+            <button
+              onClick={() => (readAllPages ? onComplete() : (onSkip ?? onComplete)())}
+              className="wood-btn bg-[#D97757] text-[#FFFDF9] font-display font-bold text-base sm:text-lg px-7 py-3.5 rounded-3xl flex items-center gap-2 cursor-pointer"
+            >
+              <Map className="w-5 h-5" />
+              Back to Map
+            </button>
+          </div>
         </div>
       </div>
     );
@@ -391,6 +513,13 @@ export const MiniBook: React.FC<Props> = ({ unit, onComplete, onSkip, onUnlockSt
 
   return (
     <div className="flex flex-col items-center justify-between h-full max-w-6xl mx-auto px-4 py-1.5 gap-3">
+      {/* Mounted audio element for reliable cross-platform (iOS/Android/WeChat) voice playback */}
+      <audio ref={voiceAudioElRef} playsInline className="hidden" />
+      {recordError && (
+        <div className="w-full bg-[#FBF0F2] border border-[#ECC1C8] text-[#B85A69] text-xs font-bold px-4 py-2 rounded-2xl text-center">
+          {recordError}
+        </div>
+      )}
       {/* Book Top Bar */}
       <div className="w-full flex items-center justify-between storybook-card rounded-2xl px-5 py-2.5">
         <div className="flex items-center gap-3">

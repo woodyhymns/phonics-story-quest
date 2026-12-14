@@ -307,15 +307,24 @@ export const StoryStudio: React.FC<Props> = ({ unit, onFinish }) => {
             </div>
 
             {solved && (
-              <div className="animate-pop flex items-center gap-2 text-[#4C7A5C] font-display font-bold text-xl">
+              <div className="animate-pop flex flex-wrap items-center justify-center gap-2 text-[#4C7A5C] font-display font-bold text-xl">
                 <CheckCircle2 className="w-6 h-6 text-[#6B9B7B]" />
                 Awesome sentence!
-                <button
-                  onClick={() => goToPage((pageIdx + 1) % unit.story.length)}
-                  className="ml-2 px-4 py-1.5 rounded-2xl bg-[#D97757] text-[#FFFDF9] text-sm cursor-pointer"
-                >
-                  Try Next Page
-                </button>
+                {pageIdx + 1 < unit.story.length ? (
+                  <button
+                    onClick={() => goToPage(pageIdx + 1)}
+                    className="ml-2 px-4 py-1.5 rounded-2xl bg-[#D97757] text-[#FFFDF9] text-sm cursor-pointer"
+                  >
+                    Try Next Page
+                  </button>
+                ) : (
+                  <button
+                    onClick={onFinish}
+                    className="ml-2 px-4 py-1.5 rounded-2xl bg-[#6B9B7B] text-[#FFFDF9] text-sm cursor-pointer"
+                  >
+                    Collect Sticker!
+                  </button>
+                )}
               </div>
             )}
 

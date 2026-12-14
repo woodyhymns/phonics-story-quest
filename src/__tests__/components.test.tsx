@@ -29,6 +29,7 @@ vi.mock('../utils/audio', () => ({
   playFanfareSfx: vi.fn(),
   playMagicChimeSfx: vi.fn(),
   stopCurrentSpeech: vi.fn(),
+  prefetchUnitAudio: vi.fn(),
 }));
 
 describe('Core Phonics Interactive Components (UT)', () => {
@@ -133,11 +134,15 @@ describe('Core Phonics Interactive Components (UT)', () => {
       });
     }
 
-    // Final page -> Finish Book -> Story Studio (solve Page 1 & click Try Next Page regression test!)
+    // Final page -> Finish Book -> Immediate Celebration & Sticker Fireworks!
     fireEvent.click(screen.getByRole('button', { name: /Finish Book/i }));
     await act(async () => {
       await vi.advanceTimersByTimeAsync(500);
     });
+    expect(screen.getByText(/Book Complete!/i)).toBeInTheDocument();
+
+    // Open optional Story Studio from Celebration (solve Page 1 & click Try Next Page regression test!)
+    fireEvent.click(screen.getByRole('button', { name: /Story Studio/i }));
     expect(screen.getByText(/Put the story words in order!/i)).toBeInTheDocument();
 
     // Solve Page 1 ("A fat cat in a hat.") in Story Studio
@@ -157,9 +162,9 @@ describe('Core Phonics Interactive Components (UT)', () => {
     fireEvent.click(screen.getByRole('button', { name: /Write It/i }));
     expect(screen.getByText(/Trace or write the story sentence!/i)).toBeInTheDocument();
 
-    // Collect Sticker -> Celebration screen
+    // Return to Celebration screen
     fireEvent.click(screen.getByRole('button', { name: /Collect Sticker!/i }));
-    expect(screen.getByText(/Book Complete/i)).toBeInTheDocument();
+    expect(screen.getByText(/Book Complete!/i)).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: /Back to Map/i }));
     expect(onComplete).toHaveBeenCalledTimes(1);

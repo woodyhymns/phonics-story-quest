@@ -239,7 +239,15 @@ async function run() {
     await page.waitForTimeout(550);
   }
   await page.getByRole('button', { name: /Finish Book/i }).click();
-  await page.waitForTimeout(500);
+  await page.waitForTimeout(550);
+
+  // Immediate Celebration Fireworks + Sticker Collected! Then open Story Studio to test Try Next Page!
+  const celebText = await page.locator('main').innerText();
+  if (!celebText.includes('Book Complete!')) {
+    throw new Error(`Expected immediate Book Complete! celebration after Finish Book, got: ${celebText.slice(0, 120)}`);
+  }
+  await page.getByRole('button', { name: /Story Studio/i }).click();
+  await page.waitForTimeout(250);
 
   // Story Studio: solve Page 1 ("A fat cat in a hat.") & click Try Next Page!
   for (const word of ['A', 'fat', 'cat', 'in', 'a', 'hat.']) {
@@ -257,7 +265,7 @@ async function run() {
   await page.getByRole('button', { name: /Write It/i }).click();
   await page.waitForTimeout(200);
   await page.getByRole('button', { name: /Collect Sticker!/i }).click();
-  await page.waitForTimeout(500);
+  await page.waitForTimeout(400);
   await page.getByRole('button', { name: /Back to Map/i }).click();
   await page.waitForTimeout(300);
 
