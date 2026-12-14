@@ -1,0 +1,466 @@
+import React, { useState, useEffect, useRef } from 'react';
+import confetti from 'canvas-confetti';
+import {
+  Volume2,
+  BookOpen,
+  Sparkles,
+  Check,
+  ChevronRight,
+  ChevronLeft,
+  Wand2,
+  Heart,
+  Star,
+  Map,
+  Mic,
+  Square,
+  Play,
+} from 'lucide-react';
+import { PhonicsUnit, StoryToken } from '../data/units';
+import { Illustration } from './Illustrations';
+import {
+  playWord,
+  playSentence,
+  playPrompt,
+  playBlendSequence,
+  playPopSfx,
+  playSuccessSfx,
+  playFanfareSfx,
+  stopCurrentSpeech,
+} from '../utils/audio';
+
+interface Props {
+  unit: PhonicsUnit;
+  onComplete: () => void;
+}
+
+export const MiniBook: React.FC<Props> = ({ unit, onComplete }) => {
+  const [phase, setPhase] = useState<'heart' | 'book' | 'celebrate'>('heart');
+  const [tappedHeart, setTappedHeart] = useState<Record<string, boolean>>({});
+
+  const [pageIdx, setPageIdx] = useState(0);
+  const [stampedPages, setStampedPages] = useState<Record<number, boolean>>({});
+  const [soundOutMode, setSoundOutMode] = useState(false);
+  const [activeTokenIdx, setActiveTokenIdx] = useState<number | null>(null);
+  const [blendingLetters, setBlendingLetters] = useState<{ word: string; letters: string[]; step: number } | null>(null);
+
+  // Voice Recorder ("Read Aloud & Hear Yourself!")
+  const [isRecording, setIsRecording] = useState(false);
+  const [recordings, setRecordings] = useState<Record<number, string>>({});
+  const [isPlayingBack, setIsPlayingBack] = useState(false);
+  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
+  const chunksRef = useRef<Blob[]>([]);
+
+  const heartIntroRef = useRef(false);
+  const bookIntroRef = useRef(false);
+
+  const page = unit.story[pageIdx];
+
+  useEffect(() => {
+    if (phase === 'heart' && !heartIntroRef.current) {
+      heartIntroRef.current = true;
+      playPrompt('heart_intro', 'Meet the heart words! Tap each card to listen.');
+    }
+    if (phase === 'book' && !bookIntroRef.current) {
+      bookIntroRef.current = true;
+      playPrompt('book_intro', 'Time to read your book! Tap any word for help.');
+    }
+  }, [phase]);
+
+  // Clean up object URLs on unmount
+  useEffect(() => {
+    return () => {
+      Object.values(recordings).forEach((url) => URL.revokeObjectURL(url));
+    };
+  }, [recordings]);
+
+  const handleHeartTap = (word: string) => {
+    playPopSfx();
+    playWord(word);
+    setTappedHeart((prev) => ({ ...prev, [word]: true }));
+  };
+
+  const handleTokenTap = async (token: StoryToken, idx: number) => {
+    setActiveTokenIdx(idx);
+    if (soundOutMode && token.type === 'cvc' && token.letters) {
+      setBlendingLetters({ word: token.cleanWord, letters: token.letters, step: 0 });
+      await playBlendSequence(
+        token.letters,
+        token.cleanWord,
+        (step) => {
+          setBlendingLetters((prev) => (prev ? { ...prev, step } : null));
+        },
+        token.soundKeys
+      );
+      setBlendingLetters(null);
+    } else {
+      await playWord(token.cleanWord);
+    }
+    setActiveTokenIdx(null);
+  };
+
+  const handleReadSentence = () => {
+    playSentence(page.id, page.sentence);
+  };
+
+  const handleToggleRecord = async () => {
+    if (isRecording) {
+      mediaRecorderRef.current?.stop();
+      setIsRecording(false);
+      return;
+    }
+
+    stopCurrentSpeech();
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      return;
+    }
+
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const recorder = new MediaRecorder(stream);
+      chunksRef.current = [];
+      recorder.ondataavailable = (e) => {
+        if (e.data.size > 0) chunksRef.current.push(e.data);
+      };
+      recorder.onstop = () => {
+        const blob = new Blob(chunksRef.current, { type: 'audio/webm' });
+        const url = URL.createObjectURL(blob);
+        setRecordings((prev) => {
+          if (prev[pageIdx]) URL.revokeObjectURL(prev[pageIdx]);
+          return { ...prev, [pageIdx]: url };
+        });
+        stream.getTracks().forEach((t) => t.stop());
+      };
+      mediaRecorderRef.current = recorder;
+      recorder.start();
+      setIsRecording(true);
+    } catch {
+      setIsRecording(false);
+    }
+  };
+
+  const handlePlayMyVoice = () => {
+    const url = recordings[pageIdx];
+    if (!url) return;
+    stopCurrentSpeech();
+    const audio = new Audio(url);
+    setIsPlayingBack(true);
+    audio.onended = () => setIsPlayingBack(false);
+    audio.onerror = () => setIsPlayingBack(false);
+    audio.play().catch(() => setIsPlayingBack(false));
+  };
+
+  const handleStampPage = () => {
+    if (isRecording) {
+      mediaRecorderRef.current?.stop();
+      setIsRecording(false);
+    }
+    stopCurrentSpeech();
+    playSuccessSfx();
+    const nextStamped = { ...stampedPages, [pageIdx]: true };
+    setStampedPages(nextStamped);
+
+    if (pageIdx + 1 < unit.story.length) {
+      setTimeout(() => {
+        setPageIdx((p) => p + 1);
+      }, 450);
+    } else {
+      setTimeout(() => {
+        playFanfareSfx();
+        confetti({
+          particleCount: 110,
+          spread: 75,
+          colors: ['#D97757', '#6B9B7B', '#E6A93B', '#D87A88', '#6395B8'],
+          origin: { y: 0.6 },
+        });
+        setPhase('celebrate');
+        setTimeout(() => {
+          playPrompt('you_did_it', 'Awesome! You read the whole book!');
+        }, 450);
+      }, 500);
+    }
+  };
+
+  // Phase 1: Heart Words
+  if (phase === 'heart') {
+    return (
+      <div className="flex flex-col items-center justify-between h-full max-w-4xl mx-auto px-4 py-3 gap-5">
+        <div className="w-full storybook-card rounded-3xl px-6 py-4 text-center">
+          <h2 className="text-2xl font-display font-bold text-[#3D322A] flex items-center justify-center gap-2">
+            <Heart className="w-6 h-6 text-[#D87A88] fill-[#D87A88]" />
+            Heart Words
+          </h2>
+          <p className="text-[#8A7B6E] font-semibold mt-1">
+            Tap each card to listen. The little heart marks the tricky part to know by heart.
+          </p>
+        </div>
+
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-5 w-full my-auto">
+          {unit.heartWords.map((hw) => {
+            const seen = tappedHeart[hw.word];
+            return (
+              <button
+                key={hw.word}
+                onClick={() => handleHeartTap(hw.word)}
+                className={`wood-btn relative rounded-3xl p-6 flex flex-col items-center justify-center gap-3 border-3 cursor-pointer transition-all ${
+                  seen
+                    ? 'bg-[#F2F8F4] border-[#6B9B7B]'
+                    : 'bg-[#FFFDF9] border-[#EAE0D0] hover:border-[#D87A88]'
+                }`}
+              >
+                <div className="flex items-end justify-center">
+                  {hw.parts.map((part, pIdx) => (
+                    <div key={pIdx} className="flex flex-col items-center">
+                      <div className="h-5 flex items-center justify-center">
+                        {part.isHeart && (
+                          <Heart className="w-4 h-4 text-[#D87A88] fill-[#D87A88]" />
+                        )}
+                      </div>
+                      <span
+                        className={`text-5xl font-display font-bold ${
+                          part.isHeart ? 'text-[#D87A88]' : 'text-[#3D322A]'
+                        }`}
+                      >
+                        {part.text}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+                <Volume2 className="w-5 h-5 text-[#C99A4E]" />
+                {seen && (
+                  <div className="absolute top-3 right-3 w-7 h-7 rounded-full bg-[#6B9B7B] text-white flex items-center justify-center animate-pop">
+                    <Check className="w-4 h-4 stroke-[3]" />
+                  </div>
+                )}
+              </button>
+            );
+          })}
+        </div>
+
+        <button
+          onClick={() => setPhase('book')}
+          className="wood-btn bg-[#6B9B7B] text-[#FFFDF9] font-display font-bold text-2xl px-10 py-4 rounded-3xl flex items-center gap-3 cursor-pointer"
+        >
+          <BookOpen className="w-7 h-7" />
+          Open My Book
+        </button>
+      </div>
+    );
+  }
+
+  // Phase 3: Celebration & Sticker Unlock
+  if (phase === 'celebrate') {
+    return (
+      <div className="flex flex-col items-center justify-center h-full max-w-2xl mx-auto px-4 text-center gap-6 animate-pop">
+        <div className="storybook-card rounded-[2.5rem] p-8 flex flex-col items-center gap-4 w-full">
+          <span className="inline-flex items-center gap-1.5 bg-[#FAF0DC] text-[#B87D28] font-display font-bold px-4 py-1.5 rounded-full text-sm">
+            <Sparkles className="w-4 h-4" />
+            Book Complete
+          </span>
+          <h2 className="text-3xl sm:text-4xl font-display font-bold text-[#3D322A]">
+            You read "{unit.title}"!
+          </h2>
+          <div className="w-44 h-44 rounded-3xl bg-[#FAF5EC] border-2 border-[#EAE0D0] flex items-center justify-center animate-float my-2 p-2 overflow-hidden">
+            <Illustration name={unit.mascot} className="w-full h-full" />
+          </div>
+          <p className="text-lg font-display font-bold text-[#6B9B7B] flex items-center gap-2">
+            <Star className="w-5 h-5 text-[#E6A93B] fill-[#E6A93B]" />
+            New Friend in Your Meadow: {unit.stickerName}
+          </p>
+          <button
+            onClick={onComplete}
+            className="wood-btn mt-2 bg-[#D97757] text-[#FFFDF9] font-display font-bold text-xl px-10 py-4 rounded-3xl flex items-center gap-2.5 cursor-pointer"
+          >
+            <Map className="w-6 h-6" />
+            Back to Map
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  // Phase 2: Open Hardcover Two-Page Spread Book (Landscape Tablet Optimized!)
+  const isStamped = stampedPages[pageIdx];
+  const hasRecording = Boolean(recordings[pageIdx]);
+
+  return (
+    <div className="flex flex-col items-center justify-between h-full max-w-6xl mx-auto px-4 py-1.5 gap-3">
+      {/* Book Top Bar */}
+      <div className="w-full flex items-center justify-between storybook-card rounded-2xl px-5 py-2.5">
+        <div className="flex items-center gap-3">
+          <BookOpen className="w-5 h-5 text-[#D97757]" />
+          <span className="font-display font-bold text-[#3D322A] text-lg">
+            {unit.title}
+          </span>
+          {/* Page progress dots */}
+          <div className="hidden sm:flex items-center gap-1.5 ml-2">
+            {unit.story.map((p, i) => (
+              <button
+                key={p.id}
+                onClick={() => {
+                  stopCurrentSpeech();
+                  setPageIdx(i);
+                }}
+                aria-label={`Page ${i + 1}`}
+                className={`h-2.5 rounded-full transition-all cursor-pointer ${
+                  i === pageIdx
+                    ? 'w-7 bg-[#D97757]'
+                    : stampedPages[i]
+                    ? 'w-2.5 bg-[#6B9B7B]'
+                    : 'w-2.5 bg-[#DFD3C0]'
+                }`}
+              />
+            ))}
+          </div>
+          <span className="text-sm font-bold text-[#9A8B7C]">
+            {pageIdx + 1} / {unit.story.length}
+          </span>
+        </div>
+
+        {/* Toggle Sound-Out Mode */}
+        <button
+          onClick={() => setSoundOutMode((v) => !v)}
+          className={`flex items-center gap-2 px-4 py-1.5 rounded-2xl font-display font-bold text-sm border-2 transition-all cursor-pointer ${
+            soundOutMode
+              ? 'bg-[#9B82B8] text-[#FFFDF9] border-[#886EA6]'
+              : 'bg-[#F5F0FA] text-[#7D649C] border-[#DDD2EB]'
+          }`}
+        >
+          <Wand2 className="w-4 h-4" />
+          {soundOutMode ? 'Sound-Out: ON' : 'Sound-Out: OFF'}
+        </button>
+      </div>
+
+      {/* Open Two-Page Hardcover Spread */}
+      <div
+        key={page.id}
+        className="w-full flex-1 storybook-card rounded-[2.25rem] p-4 sm:p-6 grid grid-cols-1 lg:grid-cols-2 gap-5 lg:gap-7 items-center relative animate-pop"
+      >
+        {/* Subtle center book crease on landscape tablets */}
+        <div className="hidden lg:block absolute top-6 bottom-6 left-1/2 -translate-x-1/2 w-px bg-gradient-to-b from-transparent via-[#E0D2BC] to-transparent" />
+
+        {/* Left Page: Full Gouache Illustration Plate */}
+        <div className="w-full flex flex-col items-center justify-center">
+          <div className="w-full rounded-3xl overflow-hidden border-2 border-[#EAE0D0] bg-[#FAF5EC] shadow-xs">
+            <Illustration name={page.scene} className="w-full aspect-16/10" />
+          </div>
+        </div>
+
+        {/* Right Page: Large Crisp Typography + Voice Controls */}
+        <div className="w-full h-full flex flex-col items-center justify-between gap-5 py-2">
+          {/* Sound-out helper pill */}
+          <div className="min-h-11 flex items-center justify-center">
+            {blendingLetters && (
+              <div className="animate-pop flex items-center gap-2 bg-[#F5F0FA] border-2 border-[#D3C4E3] px-5 py-1.5 rounded-full">
+                {blendingLetters.letters.map((l, i) => (
+                  <span
+                    key={i}
+                    className={`text-2xl font-display font-bold px-2.5 py-0.5 rounded-xl transition-transform ${
+                      blendingLetters.step === i || blendingLetters.step === blendingLetters.letters.length
+                        ? 'bg-[#9B82B8] text-white scale-110'
+                        : 'text-[#6B5487]'
+                    }`}
+                  >
+                    {l}
+                  </span>
+                ))}
+                <span className="text-[#9B82B8] font-bold">→</span>
+                <span className="text-2xl font-display font-bold text-[#4F3B66]">{blendingLetters.word}</span>
+              </div>
+            )}
+          </div>
+
+          {/* Interactive Sentence Tokens */}
+          <div className="flex flex-wrap items-center justify-center gap-2.5 sm:gap-3 px-1">
+            {page.tokens.map((token, tIdx) => {
+              const isCvc = token.type === 'cvc';
+              const isActive = activeTokenIdx === tIdx;
+              return (
+                <button
+                  key={tIdx}
+                  onClick={() => handleTokenTap(token, tIdx)}
+                  className={`px-4 py-2 rounded-2xl font-display font-bold text-3xl sm:text-4xl transition-all cursor-pointer border-b-4 ${
+                    isCvc
+                      ? 'bg-[#FAF5EC] hover:bg-[#F3E9D8] text-[#3D322A] border-[#E0D2BC]'
+                      : 'bg-[#FBF0F2] hover:bg-[#F6E2E5] text-[#B85A69] border-[#E8C5CB]'
+                  } ${isActive ? 'scale-110 ring-4 ring-[#E6A93B] bg-[#FAF0DC]' : ''}`}
+                >
+                  <span>{token.text}</span>
+                  {isCvc && soundOutMode && token.letters && (
+                    <div className="flex justify-center gap-1 mt-1">
+                      {token.letters.map((ch, ci) => (
+                        <span
+                          key={ci}
+                          className={`w-1.5 h-1.5 rounded-full ${
+                            ['a', 'e', 'i', 'o', 'u'].includes(ch) ? 'bg-[#D87A88]' : 'bg-[#6395B8]'
+                          }`}
+                        />
+                      ))}
+                    </div>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Read-to-Me & Record-My-Voice Bar */}
+          <div className="flex flex-wrap items-center justify-center gap-2.5">
+            <button
+              onClick={handleReadSentence}
+              className="wood-btn px-5 py-2.5 rounded-2xl bg-[#6395B8] text-[#FFFDF9] font-display font-bold text-base flex items-center gap-2 cursor-pointer"
+            >
+              <Volume2 className="w-5 h-5" /> Read to Me
+            </button>
+
+            <button
+              onClick={handleToggleRecord}
+              className={`wood-btn px-4 py-2.5 rounded-2xl font-display font-bold text-base flex items-center gap-2 cursor-pointer ${
+                isRecording
+                  ? 'bg-[#D85A6A] text-white animate-pulse'
+                  : 'bg-[#F3ECE0] hover:bg-[#EAE0D0] text-[#5C4E43]'
+              }`}
+            >
+              {isRecording ? <Square className="w-4 h-4 fill-white" /> : <Mic className="w-5 h-5 text-[#D97757]" />}
+              {isRecording ? 'Stop' : 'Record Me'}
+            </button>
+
+            {hasRecording && !isRecording && (
+              <button
+                onClick={handlePlayMyVoice}
+                disabled={isPlayingBack}
+                className="wood-btn px-4 py-2.5 rounded-2xl bg-[#6B9B7B] text-[#FFFDF9] font-display font-bold text-base flex items-center gap-1.5 cursor-pointer animate-pop"
+              >
+                <Play className="w-4 h-4 fill-white" />
+                {isPlayingBack ? 'Playing...' : 'Hear Me'}
+              </button>
+            )}
+          </div>
+
+          {/* Page Navigation */}
+          <div className="w-full flex items-center justify-between gap-3 pt-2 border-t border-[#F0E6D6]">
+            <button
+              onClick={() => {
+                stopCurrentSpeech();
+                setPageIdx((p) => Math.max(0, p - 1));
+              }}
+              disabled={pageIdx === 0}
+              className="wood-btn px-4 py-2.5 rounded-2xl bg-[#F3ECE0] text-[#6E6054] font-display font-bold disabled:opacity-35 flex items-center gap-1 cursor-pointer"
+            >
+              <ChevronLeft className="w-5 h-5" /> Back
+            </button>
+
+            <button
+              onClick={handleStampPage}
+              className={`wood-btn px-6 py-2.5 rounded-2xl font-display font-bold text-lg text-[#FFFDF9] flex items-center gap-2 cursor-pointer ${
+                isStamped ? 'bg-[#6B9B7B]' : 'bg-[#D97757]'
+              }`}
+            >
+              <Sparkles className="w-5 h-5" />
+              {pageIdx + 1 < unit.story.length ? 'Next Page' : 'Finish Book'}
+              <ChevronRight className="w-5 h-5" />
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+};

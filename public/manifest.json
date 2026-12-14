@@ -1,0 +1,18 @@
+{
+  "name": "Phonics Story Quest",
+  "short_name": "Phonics",
+  "description": "Immersive English phonics & decodable storybooks for kids",
+  "start_url": "./",
+  "display": "standalone",
+  "orientation": "landscape",
+  "background_color": "#FAF5EC",
+  "theme_color": "#D97757",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
