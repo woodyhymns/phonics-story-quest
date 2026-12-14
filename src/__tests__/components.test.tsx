@@ -192,5 +192,16 @@ describe('Core Phonics Interactive Components (UT)', () => {
     expect(screen.getByText(/Thank you for your note!/i)).toBeInTheDocument();
     expect(openSpy).toHaveBeenCalledTimes(1);
     openSpy.mockRestore();
+    fireEvent.click(screen.getByRole('button', { name: /Done/i }));
+
+    // Open RAZ Companion modal, switch to Today's RAZ Words, add a custom word
+    fireEvent.click(screen.getByRole('button', { name: /RAZ/i }));
+    expect(screen.getByText('RAZ Reading Companion')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Today's RAZ Words/i }));
+    fireEvent.change(screen.getByPlaceholderText(/Type tricky RAZ words/i), {
+      target: { value: 'duck' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Add/i }));
+    expect(screen.getByText(/Hear "duck"/i)).toBeInTheDocument();
   });
 });

@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
 import { UNITS } from '../data/units';
+import { RAZ_DECKS, splitIntoSoundChunks } from '../data/razWords';
 import timingsData from '../data/timings.json';
 
 const ROOT = path.resolve(__dirname, '../..');
@@ -119,6 +120,19 @@ describe('Curriculum & Asset Invariants (Property Tests)', () => {
     }
 
     expect(missing).toEqual([]);
+  });
+
+  it('every RAZ Level A/B/C sight word has an MP3 on disk and sound chunker preserves digraphs', () => {
+    for (const deck of RAZ_DECKS) {
+      expect(deck.words).toHaveLength(16);
+      for (const w of deck.words) {
+        const key = w.toLowerCase();
+        expect(fs.existsSync(path.join(AUDIO_DIR, 'words', `${key}.mp3`)), `Missing RAZ word: ${key}`).toBe(true);
+      }
+    }
+    expect(splitIntoSoundChunks('ship')).toEqual(['sh', 'i', 'p']);
+    expect(splitIntoSoundChunks('star')).toEqual(['s', 't', 'ar']);
+    expect(splitIntoSoundChunks('moon')).toEqual(['m', 'oo', 'n']);
   });
 
   it('every illustration key referenced in units maps to an existing gouache JPG', () => {

@@ -13,6 +13,7 @@ import {
   Layers,
   MessageSquareHeart,
   BookMarked,
+  BookOpenCheck,
 } from 'lucide-react';
 import { UNITS, PhonicsUnit } from './data/units';
 import { Illustration } from './components/Illustrations';
@@ -25,6 +26,7 @@ import { StickerAlbum } from './components/StickerAlbum';
 import { BlendingBoard } from './components/BlendingBoard';
 import { FeedbackModal } from './components/FeedbackModal';
 import { PracticeWordsModal } from './components/PracticeWordsModal';
+import { RazCompanionModal } from './components/RazCompanionModal';
 import { stopCurrentSpeech, playPopSfx } from './utils/audio';
 
 type Stage = 0 | 1 | 2 | 3;
@@ -74,6 +76,7 @@ export function App() {
   const [showBlendingBoard, setShowBlendingBoard] = useState(false);
   const [showFeedback, setShowFeedback] = useState(false);
   const [showPracticeWords, setShowPracticeWords] = useState(false);
+  const [showRaz, setShowRaz] = useState(false);
 
   useEffect(() => {
     try {
@@ -208,6 +211,18 @@ export function App() {
 
         {/* Right Controls */}
         <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
+          <button
+            onClick={() => {
+              stopCurrentSpeech();
+              setShowRaz(true);
+            }}
+            className="wood-btn bg-[#E8F3EC] hover:bg-[#D6EAD9] text-[#4C7A5C] font-display font-bold px-2.5 sm:px-3 py-2 rounded-2xl flex items-center gap-1.5 cursor-pointer text-sm"
+            title="RAZ Companion"
+          >
+            <BookOpenCheck className="w-4 h-4" />
+            <span className="hidden sm:inline">RAZ</span>
+          </button>
+
           <button
             onClick={() => {
               stopCurrentSpeech();
@@ -459,6 +474,9 @@ export function App() {
           onRemoveWord={handleRemoveTappedWord}
           onClose={() => setShowPracticeWords(false)}
         />
+      )}
+      {showRaz && (
+        <RazCompanionModal onClose={() => setShowRaz(false)} />
       )}
     </div>
   );
