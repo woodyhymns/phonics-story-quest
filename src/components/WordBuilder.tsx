@@ -6,6 +6,7 @@ import {
   playPhoneme,
   playWord,
   playPrompt,
+  playBlendSequence,
   playPopSfx,
   playSuccessSfx,
   playGentleTryAgainSfx,
@@ -29,6 +30,7 @@ export const WordBuilder: React.FC<Props> = ({ unit, onComplete }) => {
   const [wrongTile, setWrongTile] = useState<string | null>(null);
   const [slotMisses, setSlotMisses] = useState(0);
   const [solved, setSolved] = useState(false);
+  const [listeningBoxIdx, setListeningBoxIdx] = useState<number>(-1);
   const introPlayedRef = useRef(false);
 
   const nextSlot = filled.findIndex((x) => x === null);
@@ -49,8 +51,13 @@ export const WordBuilder: React.FC<Props> = ({ unit, onComplete }) => {
       .sort((a, b) => a.sort - b.sort);
   }, [current, unit.phonemes, idx]);
 
-  const speakWord = useCallback(() => {
-    playWord(current.word);
+  const speakSoundAndWord = useCallback(() => {
+    playBlendSequence(
+      current.letters,
+      current.word,
+      (step) => setListeningBoxIdx(step),
+      current.soundKeys
+    );
   }, [current]);
 
   useEffect(() => {
@@ -64,14 +71,14 @@ export const WordBuilder: React.FC<Props> = ({ unit, onComplete }) => {
         await new Promise((r) => setTimeout(r, 320));
       }
       if (!cancelled) {
-        speakWord();
+        speakSoundAndWord();
       }
     };
     run();
     return () => {
       cancelled = true;
     };
-  }, [idx, speakWord]);
+  }, [idx, speakSoundAndWord]);
 
   const handleTileTap = (letter: string, tileId: string) => {
     if (solved || nextSlot === -1) return;
@@ -152,25 +159,26 @@ export const WordBuilder: React.FC<Props> = ({ unit, onComplete }) => {
       <div className="w-full storybook-card rounded-[2rem] p-6 flex flex-col sm:flex-row items-center justify-around gap-6">
         <div className="flex flex-col items-center gap-3">
           <div
-            onClick={speakWord}
+            onClick={speakSoundAndWord}
             className="w-36 h-36 bg-[#FAF5EC] rounded-3xl border-2 border-[#EAE0D0] flex items-center justify-center cursor-pointer hover:scale-105 transition-transform p-2"
           >
             <Illustration name={current.illustration} className="w-30 h-30" />
           </div>
           <button
-            onClick={speakWord}
+            onClick={speakSoundAndWord}
             className="wood-btn flex items-center gap-2 bg-[#9B82B8] text-[#FFFDF9] font-display font-bold px-6 py-2.5 rounded-2xl text-lg cursor-pointer"
           >
             <Volume2 className="w-5 h-5" />
-            Hear Word
+            Hear Sounds
           </button>
         </div>
 
-        {/* Dynamic 3 or 4 Connected Elkonin Sound Boxes */}
+        {/* Dynamic 2, 3, or 4 Connected Elkonin Sound Boxes */}
         <div className="flex flex-col items-center gap-4">
           <div className="flex items-center gap-2.5 sm:gap-3 bg-[#F3ECE0] p-3 rounded-[2rem] border border-[#E3D7C5]">
             {filled.map((char, sIdx) => {
               const isCurrent = sIdx === nextSlot && !solved;
+              const isListening = listeningBoxIdx === sIdx || listeningBoxIdx === letterCount;
               const isSilent = current.soundKeys?.[sIdx] === 'silent';
               const isVowelSlot = VOWEL_GRAPHEMES.has(current.letters[sIdx]) && !isSilent;
               const isMulti = (char ?? current.letters[sIdx]).length > 1;
@@ -194,7 +202,7 @@ export const WordBuilder: React.FC<Props> = ({ unit, onComplete }) => {
                       : isCurrent
                       ? 'bg-[#FFFDF9] border-dashed border-[#D97757] text-[#D97757] scale-105'
                       : 'bg-[#FFFDF9]/80 border-dashed border-[#D6C9B6] text-[#D6C9B6]'
-                  } ${solved ? 'ring-4 ring-[#6B9B7B]' : ''}`}
+                  } ${isListening ? 'ring-4 ring-[#E6A93B] scale-108' : ''} ${solved ? 'ring-4 ring-[#6B9B7B]' : ''}`}
                 >
                   <span>{char ?? ''}</span>
                   {!char && (
