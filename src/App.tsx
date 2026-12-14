@@ -64,6 +64,8 @@ const UNIT_ACCENTS: Record<string, { badge: string; btn: string }> = {
   'unit-8': { badge: 'bg-[#8E74A8]', btn: 'bg-[#8E74A8]' },
   'unit-9': { badge: 'bg-[#5A92B5]', btn: 'bg-[#5A92B5]' },
   'unit-10': { badge: 'bg-[#598769]', btn: 'bg-[#598769]' },
+  'unit-11': { badge: 'bg-[#C96B84]', btn: 'bg-[#C96B84]' },
+  'unit-12': { badge: 'bg-[#C48B3B]', btn: 'bg-[#C48B3B]' },
 };
 
 function loadProgress(profileId: string): ProgressState {
@@ -483,7 +485,7 @@ export function App() {
             <div className="text-center space-y-1.5">
               <div className="inline-flex items-center gap-2 bg-[#FFFDF9] px-4 py-1.5 rounded-full border border-[#EAE0D0] text-[#8A7B6E] font-display font-semibold text-sm">
                 <Sparkles className="w-4 h-4 text-[#E6A93B]" />
-                10 Illustrated Storybooks · CVC to Non-Fiction RAZ G/H
+                12 Illustrated Storybooks · Phonics, Science &amp; World Culture
               </div>
               <h2 className="text-3xl sm:text-4xl font-display font-bold text-[#3D322A]">
                 {activeProfile.name !== 'Reader'
@@ -492,8 +494,8 @@ export function App() {
               </h2>
             </div>
 
-            {/* Three Wooden Montessori Bookshelf Rows */}
-            {[UNITS.slice(0, 4), UNITS.slice(4, 8), UNITS.slice(8, 10)].map((shelfUnits, shelfIdx) => (
+            {/* Three Wooden Montessori Bookshelf Rows (4 Books per Shelf = 12 Books!) */}
+            {[UNITS.slice(0, 4), UNITS.slice(4, 8), UNITS.slice(8, 12)].map((shelfUnits, shelfIdx) => (
               <div key={shelfIdx} className="space-y-2.5">
                 <div className="flex items-center justify-between px-1">
                   <span className="text-xs font-display font-bold uppercase tracking-wider text-[#9A8B7C]">
@@ -501,7 +503,7 @@ export function App() {
                       ? 'Shelf 1 · First Readers (CVC & CCVC)'
                       : shelfIdx === 1
                       ? 'Shelf 2 · Growing Readers (Digraphs to Bossy R)'
-                      : 'Shelf 3 · Non-Fiction Explorers (Long Vowels · RAZ G/H Bridge)'}
+                      : 'Shelf 3 · Science & World Explorers (RAZ G/H Bridge)'}
                   </span>
                   <span className="text-xs font-semibold text-[#B0A293]">6 pages each</span>
                 </div>

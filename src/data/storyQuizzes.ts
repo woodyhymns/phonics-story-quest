@@ -146,4 +146,32 @@ export const STORY_QUIZZES: Record<string, StoryQuizQuestion[]> = {
       answerIdx: 0,
     },
   ],
+  'unit-11': [
+    {
+      id: 'u11_q1',
+      question: 'Which colorful fish swim in the Kyoto garden pond?',
+      choices: ['Koi fish', 'Sharks', 'Frogs'],
+      answerIdx: 0,
+    },
+    {
+      id: 'u11_q2',
+      question: 'What lights up the Kyoto street at twilight?',
+      choices: ['Warm paper lanterns', 'Snowflakes', 'Big stars on a farm'],
+      answerIdx: 0,
+    },
+  ],
+  'unit-12': [
+    {
+      id: 'u12_q1',
+      question: 'What tall ancient landmarks rise high near the Nile River?',
+      choices: ['Golden pyramids', 'Red barns', 'Pink cherry trees'],
+      answerIdx: 0,
+    },
+    {
+      id: 'u12_q2',
+      question: 'What shines bright above the Nile at night?',
+      choices: ['Lanterns and stars in the night sky', 'Rain clouds', 'Snow'],
+      answerIdx: 0,
+    },
+  ],
 };

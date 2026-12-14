@@ -17,4 +17,6 @@ export const MEADOW_ACCESSORIES: MeadowAccessory[] = [
   { id: 'acc-heart', unitId: 'unit-8', name: 'Farm Ribbon', color: '#6B9B7B', icon: 'heart' },
   { id: 'acc-umbrella', unitId: 'unit-9', name: 'Rain Umbrella', color: '#5A92B5', icon: 'umbrella' },
   { id: 'acc-compass', unitId: 'unit-10', name: 'Explorer Badge', color: '#7A6855', icon: 'compass' },
+  { id: 'acc-lantern', unitId: 'unit-11', name: 'Kyoto Blossom', color: '#D87A88', icon: 'flower' },
+  { id: 'acc-nile-star', unitId: 'unit-12', name: 'Nile Stargazer', color: '#E6A93B', icon: 'star' },
 ];

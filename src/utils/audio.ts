@@ -81,7 +81,7 @@ function playMp3(url: string, fallbackText?: string, preserveSequence = false): 
   });
 }
 
-const AUDIO_VERSION = 'v13';
+const AUDIO_VERSION = 'v14';
 const BASE = import.meta.env.BASE_URL || '/';
 
 export function playMagicChimeSfx() {

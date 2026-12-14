@@ -20,6 +20,8 @@ const STORYBOOK_ART: Record<string, string> = {
   farm: 'images/cover_farm.jpg',
   rain: 'images/cover_rain.jpg',
   toad: 'images/cover_toad.jpg',
+  kyoto: 'images/cover_kyoto.jpg',
+  nile: 'images/cover_nile.jpg',
 
   // Unit 1-4 Word Cards
   sat: 'images/word_sat.jpg',
@@ -79,6 +81,20 @@ const STORYBOOK_ART: Record<string, string> = {
   coat: 'images/u10_p4.jpg',
   snow: 'images/u10_p5.jpg',
   grow: 'images/u10_p6.jpg',
+
+  // Unit 11-12 World Geography & Culture Word Cards (100% distinct per word)
+  kyoto_soil: 'images/u11_p1.jpg',
+  kyoto_koi: 'images/u11_p2.jpg',
+  kyoto_boy: 'images/u11_p3.jpg',
+  kyoto_coin: 'images/u11_p4.jpg',
+  kyoto_joy: 'images/u11_p5.jpg',
+  kyoto_toy: 'images/u11_p6.jpg',
+  nile_sky: 'images/u12_p1.jpg',
+  nile_high: 'images/u12_p2.jpg',
+  nile_fly: 'images/u12_p3.jpg',
+  nile_bright: 'images/u12_p4.jpg',
+  nile_light: 'images/u12_p5.jpg',
+  nile_night: 'images/u12_p6.jpg',
 
   // 48 Full Storybook Scenes (8 Units x 6 Pages)
   u1_p1: 'images/u1_p1.jpg',
@@ -141,6 +157,18 @@ const STORYBOOK_ART: Record<string, string> = {
   u10_p4: 'images/u10_p4.jpg',
   u10_p5: 'images/u10_p5.jpg',
   u10_p6: 'images/u10_p6.jpg',
+  u11_p1: 'images/u11_p1.jpg',
+  u11_p2: 'images/u11_p2.jpg',
+  u11_p3: 'images/u11_p3.jpg',
+  u11_p4: 'images/u11_p4.jpg',
+  u11_p5: 'images/u11_p5.jpg',
+  u11_p6: 'images/u11_p6.jpg',
+  u12_p1: 'images/u12_p1.jpg',
+  u12_p2: 'images/u12_p2.jpg',
+  u12_p3: 'images/u12_p3.jpg',
+  u12_p4: 'images/u12_p4.jpg',
+  u12_p5: 'images/u12_p5.jpg',
+  u12_p6: 'images/u12_p6.jpg',
 };
 
 export const Illustration: React.FC<Props> = ({ name, className = 'w-28 h-28' }) => {

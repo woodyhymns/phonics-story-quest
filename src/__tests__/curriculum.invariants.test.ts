@@ -11,12 +11,12 @@ const AUDIO_DIR = path.join(ROOT, 'public', 'audio');
 const IMG_DIR = path.join(ROOT, 'public', 'images');
 
 describe('Curriculum & Asset Invariants (Property Tests)', () => {
-  it('contains 10 unique units, each with 6 storybook pages (60 total)', () => {
-    expect(UNITS).toHaveLength(10);
+  it('contains 12 unique units, each with 6 storybook pages (72 total)', () => {
+    expect(UNITS).toHaveLength(12);
     const ids = new Set(UNITS.map((u) => u.id));
-    expect(ids.size).toBe(10);
+    expect(ids.size).toBe(12);
     const totalPages = UNITS.reduce((sum, u) => sum + u.story.length, 0);
-    expect(totalPages).toBe(60);
+    expect(totalPages).toBe(72);
     for (const u of UNITS) {
       expect(u.story).toHaveLength(6);
       expect(u.phonemes).toHaveLength(6);
