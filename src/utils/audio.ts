@@ -92,6 +92,62 @@ export function playSentence(sentenceId: string, fallbackText: string): Promise<
   return playMp3(`${BASE}audio/sentences/${sentenceId}.mp3?${AUDIO_VERSION}`, fallbackText);
 }
 
+export function playSentenceWithSync(
+  sentenceId: string,
+  fallbackText: string,
+  wordSpans: [number, number][] | undefined,
+  onWordIndex: (index: number | null) => void
+): Promise<void> {
+  return new Promise((resolve) => {
+    stopCurrentSpeech();
+    const url = `${BASE}audio/sentences/${sentenceId}.mp3?${AUDIO_VERSION}`;
+    const audio = new Audio(url);
+    currentAudio = audio;
+    let rafId = 0;
+
+    const tick = () => {
+      if (currentAudio !== audio || audio.paused || audio.ended) return;
+      if (wordSpans && wordSpans.length > 0) {
+        const ms = audio.currentTime * 1000;
+        const idx = wordSpans.findIndex(([start, end]) => ms >= start && ms <= end + 40);
+        onWordIndex(idx >= 0 ? idx : null);
+      }
+      rafId = requestAnimationFrame(tick);
+    };
+
+    const cleanup = () => {
+      if (rafId) cancelAnimationFrame(rafId);
+      if (currentAudio === audio) currentAudio = null;
+      onWordIndex(null);
+      resolve();
+    };
+
+    audio.onplay = () => {
+      if (wordSpans && wordSpans.length > 0) {
+        onWordIndex(0);
+        rafId = requestAnimationFrame(tick);
+      }
+    };
+    audio.onended = cleanup;
+    audio.onerror = () => {
+      if (rafId) cancelAnimationFrame(rafId);
+      if (currentAudio === audio) currentAudio = null;
+      onWordIndex(null);
+      if (fallbackText && typeof window !== 'undefined' && 'speechSynthesis' in window) {
+        const u = new SpeechSynthesisUtterance(fallbackText);
+        u.lang = 'en-US';
+        u.rate = 0.85;
+        u.onend = () => resolve();
+        u.onerror = () => resolve();
+        window.speechSynthesis.speak(u);
+      } else {
+        resolve();
+      }
+    };
+    audio.play().catch(cleanup);
+  });
+}
+
 export function playPrompt(promptKey: string, fallbackText?: string): Promise<void> {
   return playMp3(`${BASE}audio/prompts/${promptKey}.mp3?${AUDIO_VERSION}`, fallbackText);
 }

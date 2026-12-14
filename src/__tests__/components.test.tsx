@@ -12,6 +12,11 @@ vi.mock('../utils/audio', () => ({
   playPhoneme: vi.fn(() => Promise.resolve()),
   playWord: vi.fn(() => Promise.resolve()),
   playSentence: vi.fn(() => Promise.resolve()),
+  playSentenceWithSync: vi.fn((_id, _text, _spans, onIdx) => {
+    onIdx?.(0);
+    onIdx?.(null);
+    return Promise.resolve();
+  }),
   playPrompt: vi.fn(() => Promise.resolve()),
   playBlendSequence: vi.fn((_letters, _word, onStep) => {
     onStep?.(0);

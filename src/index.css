@@ -1,15 +1,27 @@
 @import "tailwindcss";
 
+@font-face {
+  font-family: "AndikaLocal";
+  src: url("./assets/Andika-Bold.ttf") format("truetype");
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+
 @layer base {
   html, body {
     touch-action: manipulation;
     -webkit-tap-highlight-color: transparent;
-    font-family: "Quicksand", "Nunito", ui-rounded, "SF Pro Rounded", system-ui, sans-serif;
+    font-family: "Quicksand", "AndikaLocal", ui-rounded, "SF Pro Rounded", system-ui, sans-serif;
     color: #3D322A;
   }
 
   h1, h2, h3, .font-display {
-    font-family: "Fredoka", "Quicksand", ui-rounded, "SF Pro Rounded", system-ui, sans-serif;
+    font-family: "Fredoka", "AndikaLocal", "Quicksand", ui-rounded, system-ui, sans-serif;
+  }
+
+  .font-literacy {
+    font-family: "AndikaLocal", "Fredoka", "Quicksand", ui-rounded, system-ui, sans-serif;
   }
 }
 
@@ -97,4 +109,17 @@ input[type="range"].blend-slider::-webkit-slider-thumb {
   border: 4px solid #FFFDF9;
   box-shadow: 0 3px 8px rgba(82, 58, 38, 0.25);
   cursor: pointer;
+}
+
+/* Warm Montessori wooden bookshelf ledge */
+.wooden-shelf {
+  height: 14px;
+  border-radius: 9999px;
+  background: linear-gradient(180deg, #E3C396 0%, #CFA672 58%, #B88D59 100%);
+  box-shadow: 0 6px 12px rgba(92, 68, 46, 0.18), inset 0 2px 2px rgba(255, 250, 240, 0.55);
+}
+
+/* Hardcover book left spine accent */
+.book-spine {
+  box-shadow: inset -3px 0 6px rgba(0, 0, 0, 0.14), inset 2px 0 3px rgba(255, 255, 255, 0.25);
 }

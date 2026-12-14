@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
 import { UNITS } from '../data/units';
+import timingsData from '../data/timings.json';
 
 const ROOT = path.resolve(__dirname, '../..');
 const AUDIO_DIR = path.join(ROOT, 'public', 'audio');
@@ -46,6 +47,9 @@ describe('Curriculum & Asset Invariants (Property Tests)', () => {
       for (const page of unit.story) {
         const joined = page.tokens.map((t) => t.text).join(' ');
         expect(joined, `Token mismatch in ${page.id}`).toBe(page.sentence);
+        const spans = (timingsData as Record<string, [number, number][]>)[page.id];
+        expect(spans, `Missing karaoke timings for ${page.id}`).toBeDefined();
+        expect(spans.length, `Timing count mismatch for ${page.id}`).toBe(page.tokens.length);
         for (const tok of page.tokens) {
           expect(tok.cleanWord).toBe(tok.text.toLowerCase().replace(/[^a-z]/g, ''));
           if (tok.type === 'cvc' && tok.letters) {

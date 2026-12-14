@@ -12,6 +12,7 @@ import {
   BookOpen,
   Layers,
   MessageSquareHeart,
+  BookMarked,
 } from 'lucide-react';
 import { UNITS, PhonicsUnit } from './data/units';
 import { Illustration } from './components/Illustrations';
@@ -23,6 +24,7 @@ import { ParentModal } from './components/ParentModal';
 import { StickerAlbum } from './components/StickerAlbum';
 import { BlendingBoard } from './components/BlendingBoard';
 import { FeedbackModal } from './components/FeedbackModal';
+import { PracticeWordsModal } from './components/PracticeWordsModal';
 import { stopCurrentSpeech, playPopSfx } from './utils/audio';
 
 type Stage = 0 | 1 | 2 | 3;
@@ -30,6 +32,7 @@ type Stage = 0 | 1 | 2 | 3;
 interface ProgressState {
   completedStages: Record<string, Stage[]>;
   stickers: string[];
+  tappedWords?: string[];
 }
 
 const STORAGE_KEY = 'phonics_adventure_progress_v1';
@@ -70,6 +73,7 @@ export function App() {
   const [showStickers, setShowStickers] = useState(false);
   const [showBlendingBoard, setShowBlendingBoard] = useState(false);
   const [showFeedback, setShowFeedback] = useState(false);
+  const [showPracticeWords, setShowPracticeWords] = useState(false);
 
   useEffect(() => {
     try {
@@ -122,8 +126,25 @@ export function App() {
   };
 
   const handleResetProgress = () => {
-    setProgress({ completedStages: {}, stickers: [] });
+    setProgress({ completedStages: {}, stickers: [], tappedWords: [] });
   };
+
+  const handleRecordTappedWord = (word: string) => {
+    setProgress((prev) => {
+      const list = prev.tappedWords ?? [];
+      if (list.includes(word)) return prev;
+      return { ...prev, tappedWords: [word, ...list].slice(0, 24) };
+    });
+  };
+
+  const handleRemoveTappedWord = (word: string) => {
+    setProgress((prev) => ({
+      ...prev,
+      tappedWords: (prev.tappedWords ?? []).filter((w) => w !== word),
+    }));
+  };
+
+  const tappedWords = progress.tappedWords ?? [];
 
   return (
     <div className="min-h-screen flex flex-col">
@@ -186,6 +207,23 @@ export function App() {
 
         {/* Right Controls */}
         <div className="flex items-center gap-2 sm:gap-2.5">
+          <button
+            onClick={() => {
+              stopCurrentSpeech();
+              setShowPracticeWords(true);
+            }}
+            className="wood-btn bg-[#FAF5EC] hover:bg-[#F3ECE0] text-[#5C4E43] font-display font-bold px-3 py-2 rounded-2xl border border-[#EAE0D0] flex items-center gap-1.5 cursor-pointer text-sm"
+            title="My Practice Words"
+          >
+            <BookMarked className="w-4 h-4 text-[#6395B8]" />
+            <span className="hidden lg:inline">Words</span>
+            {tappedWords.length > 0 && (
+              <span className="bg-[#6395B8] text-white text-xs font-bold px-1.5 py-0.5 rounded-full">
+                {tappedWords.length}
+              </span>
+            )}
+          </button>
+
           <button
             onClick={() => {
               stopCurrentSpeech();
@@ -278,75 +316,82 @@ export function App() {
               </h2>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-              {UNITS.map((unit) => {
-                const doneCount = (progress.completedStages[unit.id] ?? []).length;
-                const hasSticker = progress.stickers.includes(unit.stickerId);
-                const accent = UNIT_ACCENTS[unit.id] ?? { badge: 'bg-[#D97757]', btn: 'bg-[#D97757]' };
+            {/* Two Wooden Montessori Bookshelf Rows (4 Books per Shelf) */}
+            {[UNITS.slice(0, 4), UNITS.slice(4, 8)].map((shelfUnits, shelfIdx) => (
+              <div key={shelfIdx} className="space-y-2.5">
+                <div className="flex items-center justify-between px-1">
+                  <span className="text-xs font-display font-bold uppercase tracking-wider text-[#9A8B7C]">
+                    {shelfIdx === 0 ? 'Shelf 1 · First Readers (CVC & CCVC)' : 'Shelf 2 · Growing Readers (Digraphs to Bossy R)'}
+                  </span>
+                  <span className="text-xs font-semibold text-[#B0A293]">6 pages each</span>
+                </div>
 
-                return (
-                  <button
-                    key={unit.id}
-                    onClick={() => handleOpenUnit(unit)}
-                    className="group text-left storybook-card rounded-[2rem] p-4 hover:-translate-y-1.5 transition-all flex flex-col justify-between gap-3.5 cursor-pointer"
-                  >
-                    <div>
-                      <div className="flex items-center justify-between mb-3">
-                        <span
-                          className={`${accent.badge} text-[#FFFDF9] text-[11px] font-display font-bold px-2.5 py-1 rounded-full`}
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+                  {shelfUnits.map((unit) => {
+                    const doneCount = (progress.completedStages[unit.id] ?? []).length;
+                    const hasSticker = progress.stickers.includes(unit.stickerId);
+                    const accent = UNIT_ACCENTS[unit.id] ?? { badge: 'bg-[#D97757]', btn: 'bg-[#D97757]' };
+
+                    return (
+                      <button
+                        key={unit.id}
+                        onClick={() => handleOpenUnit(unit)}
+                        className="group relative text-left storybook-card rounded-r-[1.75rem] rounded-l-xl pl-5 pr-4 py-4 hover:-translate-y-1.5 transition-all flex flex-col justify-between gap-3 cursor-pointer overflow-hidden"
+                      >
+                        {/* Hardcover colored book spine */}
+                        <div className={`book-spine absolute top-0 bottom-0 left-0 w-3 ${accent.badge}`} />
+
+                        <div>
+                          <div className="flex items-center justify-between mb-2.5">
+                            <span
+                              className={`${accent.badge} text-[#FFFDF9] text-[11px] font-display font-bold px-2.5 py-0.5 rounded-full`}
+                            >
+                              {unit.levelTag} · {unit.focusBadge}
+                            </span>
+                            <div className="flex items-center gap-0.5">
+                              {[0, 1, 2, 3].map((i) => (
+                                <Star
+                                  key={i}
+                                  className={`w-3.5 h-3.5 ${
+                                    i < doneCount
+                                      ? 'text-[#E6A93B] fill-[#E6A93B]'
+                                      : 'text-[#EAE0D0] fill-[#EAE0D0]'
+                                  }`}
+                                />
+                              ))}
+                            </div>
+                          </div>
+
+                          {/* Hand-painted Gouache Cover */}
+                          <div className="w-full aspect-square bg-[#FAF5EC] rounded-2xl overflow-hidden mb-3 border border-[#EAE0D0]">
+                            <div className="w-full h-full group-hover:scale-105 transition-transform duration-500">
+                              <Illustration name={unit.mascot} className="w-full h-full" />
+                            </div>
+                          </div>
+
+                          <h3 className="text-xl font-display font-bold text-[#3D322A] leading-snug">
+                            {unit.title}
+                          </h3>
+                          <p className="text-xs font-semibold text-[#7A6B5E] mt-1 leading-relaxed">
+                            {unit.storyHook}
+                          </p>
+                        </div>
+
+                        <div
+                          className={`wood-btn w-full py-2.5 rounded-2xl ${accent.btn} text-[#FFFDF9] font-display font-bold text-base flex items-center justify-center gap-2`}
                         >
-                          {unit.levelTag} · {unit.focusBadge}
-                        </span>
-                        <div className="flex items-center gap-0.5">
-                          {[0, 1, 2, 3].map((i) => (
-                            <Star
-                              key={i}
-                              className={`w-3.5 h-3.5 ${
-                                i < doneCount
-                                  ? 'text-[#E6A93B] fill-[#E6A93B]'
-                                  : 'text-[#EAE0D0] fill-[#EAE0D0]'
-                              }`}
-                            />
-                          ))}
+                          <Play className="w-4 h-4 fill-[#FFFDF9]" />
+                          {hasSticker ? 'Read Again' : 'Start'}
                         </div>
-                      </div>
+                      </button>
+                    );
+                  })}
+                </div>
 
-                      {/* Hand-painted Gouache Cover */}
-                      <div className="w-full aspect-square bg-[#FAF5EC] rounded-2xl overflow-hidden mb-3.5 border border-[#EAE0D0]">
-                        <div className="w-full h-full group-hover:scale-105 transition-transform duration-500">
-                          <Illustration name={unit.mascot} className="w-full h-full" />
-                        </div>
-                      </div>
-
-                      <h3 className="text-xl font-display font-bold text-[#3D322A]">
-                        {unit.title}
-                      </h3>
-                      <p className="text-xs font-semibold text-[#8A7B6E] mt-0.5">
-                        {unit.subtitle} · 6 Pages
-                      </p>
-
-                      <div className="flex flex-wrap gap-1.5 mt-2.5">
-                        {unit.words.slice(0, 3).map((w) => (
-                          <span
-                            key={w.word}
-                            className="text-xs font-display font-semibold bg-[#FAF5EC] text-[#6E6054] border border-[#EAE0D0] px-2 py-0.5 rounded-lg"
-                          >
-                            {w.word}
-                          </span>
-                        ))}
-                      </div>
-                    </div>
-
-                    <div
-                      className={`wood-btn w-full py-2.5 rounded-2xl ${accent.btn} text-[#FFFDF9] font-display font-bold text-base flex items-center justify-center gap-2`}
-                    >
-                      <Play className="w-4 h-4 fill-[#FFFDF9]" />
-                      {hasSticker ? 'Read Again' : 'Start'}
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
+                {/* Warm Wooden Bookshelf Ledge */}
+                <div className="wooden-shelf hidden lg:block w-full" />
+              </div>
+            ))}
           </div>
         ) : (
           <div className="w-full h-full flex-1">
@@ -376,6 +421,7 @@ export function App() {
                 key={`${activeUnit.id}-3`}
                 unit={activeUnit}
                 onComplete={() => handleStageComplete(3)}
+                onWordTapped={handleRecordTappedWord}
               />
             )}
           </div>
@@ -404,6 +450,13 @@ export function App() {
           unit={activeUnit}
           stageName={activeUnit ? STAGE_ITEMS[stage]?.name ?? null : null}
           onClose={() => setShowFeedback(false)}
+        />
+      )}
+      {showPracticeWords && (
+        <PracticeWordsModal
+          words={tappedWords}
+          onRemoveWord={handleRemoveTappedWord}
+          onClose={() => setShowPracticeWords(false)}
         />
       )}
     </div>

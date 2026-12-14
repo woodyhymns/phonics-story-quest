@@ -43,6 +43,8 @@ export interface PhonicsUnit {
   number: number;
   title: string;
   subtitle: string;
+  storyHook: string;
+  talkQuestion: string;
   focusBadge: string;
   levelTag: 'CVC' | 'CCVC' | 'Digraphs' | 'Magic E' | 'Vowels' | 'R-Vowel';
   mascot: string;
@@ -65,6 +67,8 @@ export const UNITS: PhonicsUnit[] = [
     number: 1,
     title: 'The Fat Cat',
     subtitle: 'Short a Adventure',
+    storyHook: 'Who is hiding under the blue hat?',
+    talkQuestion: 'What silly thing would you hide under a big hat?',
     focusBadge: 'Short a /æ/',
     levelTag: 'CVC',
     mascot: 'cat',
@@ -184,6 +188,8 @@ export const UNITS: PhonicsUnit[] = [
     number: 2,
     title: 'The Big Pig',
     subtitle: 'Short i Adventure',
+    storyHook: 'Who jumped into the big mud pit?',
+    talkQuestion: 'Who else might come visit the pig in the mud pit?',
     focusBadge: 'Short i /ɪ/',
     levelTag: 'CVC',
     mascot: 'pig',
@@ -308,6 +314,8 @@ export const UNITS: PhonicsUnit[] = [
     number: 3,
     title: 'Dog in the Sun',
     subtitle: 'Short o & u Mix',
+    storyHook: 'What did the puppy spot on the log?',
+    talkQuestion: 'What fun game do you like to play in the warm sun?',
     focusBadge: 'Short o & u',
     levelTag: 'CVC',
     mascot: 'dog',
@@ -427,6 +435,8 @@ export const UNITS: PhonicsUnit[] = [
     number: 4,
     title: 'Frog at the Pond',
     subtitle: 'CCVC Blends Quest',
+    storyHook: 'Can Frog reach the big purple plum?',
+    talkQuestion: 'If you were a frog at the pond, where would you swim?',
     focusBadge: 'CCVC Blends',
     levelTag: 'CCVC',
     mascot: 'frog',
@@ -547,6 +557,8 @@ export const UNITS: PhonicsUnit[] = [
     number: 5,
     title: 'Fish on a Ship',
     subtitle: 'sh · ch · th Digraphs',
+    storyHook: 'What does Fish share with Moth?',
+    talkQuestion: 'What snack would you bring on a toy sailboat?',
     focusBadge: 'sh · ch · th',
     levelTag: 'Digraphs',
     mascot: 'fish',
@@ -672,6 +684,8 @@ export const UNITS: PhonicsUnit[] = [
     number: 6,
     title: 'Cake by the Lake',
     subtitle: 'Magic Silent E',
+    storyHook: 'Who hopped over to see the cake?',
+    talkQuestion: 'What kind of cake would you bake for a lakeside picnic?',
     focusBadge: 'Magic E',
     levelTag: 'Magic E',
     mascot: 'cake',
@@ -793,6 +807,8 @@ export const UNITS: PhonicsUnit[] = [
     number: 7,
     title: 'Bee in the Tree',
     subtitle: 'ee · oo Vowel Teams',
+    storyHook: 'Where does Bee fly before bedtime?',
+    talkQuestion: 'Which animal at the zoo would Bee like to say hello to?',
     focusBadge: 'ee · oo',
     levelTag: 'Vowels',
     mascot: 'bee',
@@ -916,6 +932,8 @@ export const UNITS: PhonicsUnit[] = [
     number: 8,
     title: 'Star at the Farm',
     subtitle: 'ar · or Bossy R',
+    storyHook: 'What shines bright above the red barn?',
+    talkQuestion: 'Which animal at the farm would you feed first?',
     focusBadge: 'ar · or',
     levelTag: 'R-Vowel',
     mascot: 'farm',

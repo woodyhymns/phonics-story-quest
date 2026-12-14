@@ -14,12 +14,14 @@ import {
   Mic,
   Square,
   Play,
+  MessageCircle,
 } from 'lucide-react';
 import { PhonicsUnit, StoryToken } from '../data/units';
+import timingsData from '../data/timings.json';
 import { Illustration } from './Illustrations';
 import {
   playWord,
-  playSentence,
+  playSentenceWithSync,
   playPrompt,
   playBlendSequence,
   playPopSfx,
@@ -28,12 +30,15 @@ import {
   stopCurrentSpeech,
 } from '../utils/audio';
 
+const TIMINGS = timingsData as unknown as Record<string, [number, number][]>;
+
 interface Props {
   unit: PhonicsUnit;
   onComplete: () => void;
+  onWordTapped?: (word: string) => void;
 }
 
-export const MiniBook: React.FC<Props> = ({ unit, onComplete }) => {
+export const MiniBook: React.FC<Props> = ({ unit, onComplete, onWordTapped }) => {
   const [phase, setPhase] = useState<'heart' | 'book' | 'celebrate'>('heart');
   const [tappedHeart, setTappedHeart] = useState<Record<string, boolean>>({});
 
@@ -81,6 +86,7 @@ export const MiniBook: React.FC<Props> = ({ unit, onComplete }) => {
 
   const handleTokenTap = async (token: StoryToken, idx: number) => {
     setActiveTokenIdx(idx);
+    onWordTapped?.(token.cleanWord);
     if (soundOutMode && token.type === 'cvc' && token.letters) {
       setBlendingLetters({ word: token.cleanWord, letters: token.letters, step: 0 });
       await playBlendSequence(
@@ -99,7 +105,10 @@ export const MiniBook: React.FC<Props> = ({ unit, onComplete }) => {
   };
 
   const handleReadSentence = () => {
-    playSentence(page.id, page.sentence);
+    const spans = TIMINGS[page.id];
+    playSentenceWithSync(page.id, page.sentence, spans, (idx) => {
+      setActiveTokenIdx(idx);
+    });
   };
 
   const handleToggleRecord = async () => {
@@ -266,6 +275,18 @@ export const MiniBook: React.FC<Props> = ({ unit, onComplete }) => {
             <Star className="w-5 h-5 text-[#E6A93B] fill-[#E6A93B]" />
             New Friend in Your Meadow: {unit.stickerName}
           </p>
+          {/* Dialogic Reading Conversation Prompt */}
+          <div className="w-full bg-[#FAF5EC] border-2 border-[#EAE0D0] rounded-2xl px-5 py-3.5 text-left flex items-start gap-3">
+            <MessageCircle className="w-5 h-5 text-[#D97757] shrink-0 mt-0.5" />
+            <div>
+              <p className="text-xs font-display font-bold uppercase tracking-wider text-[#9A8B7C]">
+                Talk Together
+              </p>
+              <p className="text-base font-display font-bold text-[#3D322A]">
+                {unit.talkQuestion}
+              </p>
+            </div>
+          </div>
           <button
             onClick={onComplete}
             className="wood-btn mt-2 bg-[#D97757] text-[#FFFDF9] font-display font-bold text-xl px-10 py-4 rounded-3xl flex items-center gap-2.5 cursor-pointer"
@@ -378,7 +399,7 @@ export const MiniBook: React.FC<Props> = ({ unit, onComplete }) => {
                 <button
                   key={tIdx}
                   onClick={() => handleTokenTap(token, tIdx)}
-                  className={`px-4 py-2 rounded-2xl font-display font-bold text-3xl sm:text-4xl transition-all cursor-pointer border-b-4 ${
+                  className={`px-4 py-2 rounded-2xl font-literacy font-bold text-3xl sm:text-4xl transition-all cursor-pointer border-b-4 ${
                     isCvc
                       ? 'bg-[#FAF5EC] hover:bg-[#F3E9D8] text-[#3D322A] border-[#E0D2BC]'
                       : 'bg-[#FBF0F2] hover:bg-[#F6E2E5] text-[#B85A69] border-[#E8C5CB]'
