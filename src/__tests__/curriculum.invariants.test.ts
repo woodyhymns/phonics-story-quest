@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { UNITS } from '../data/units';
 import { RAZ_DECKS, splitIntoSoundChunks } from '../data/razWords';
+import { STORY_QUIZZES } from '../data/storyQuizzes';
 import timingsData from '../data/timings.json';
 
 const ROOT = path.resolve(__dirname, '../..');
@@ -10,12 +11,12 @@ const AUDIO_DIR = path.join(ROOT, 'public', 'audio');
 const IMG_DIR = path.join(ROOT, 'public', 'images');
 
 describe('Curriculum & Asset Invariants (Property Tests)', () => {
-  it('contains 8 unique units, each with 6 storybook pages (48 total)', () => {
-    expect(UNITS).toHaveLength(8);
+  it('contains 10 unique units, each with 6 storybook pages (60 total)', () => {
+    expect(UNITS).toHaveLength(10);
     const ids = new Set(UNITS.map((u) => u.id));
-    expect(ids.size).toBe(8);
+    expect(ids.size).toBe(10);
     const totalPages = UNITS.reduce((sum, u) => sum + u.story.length, 0);
-    expect(totalPages).toBe(48);
+    expect(totalPages).toBe(60);
     for (const u of UNITS) {
       expect(u.story).toHaveLength(6);
       expect(u.phonemes).toHaveLength(6);
@@ -119,6 +120,16 @@ describe('Curriculum & Asset Invariants (Property Tests)', () => {
     for (const pr of prompts) {
       if (!fs.existsSync(path.join(AUDIO_DIR, 'prompts', `${pr}.mp3`))) {
         missing.push(`prompt:${pr}`);
+      }
+    }
+
+    for (const unit of UNITS) {
+      const qs = STORY_QUIZZES[unit.id] ?? [];
+      expect(qs.length, `Missing story quiz for ${unit.id}`).toBeGreaterThanOrEqual(2);
+      for (const q of qs) {
+        if (!fs.existsSync(path.join(AUDIO_DIR, 'quiz', `${q.id}.mp3`))) {
+          missing.push(`quiz:${q.id}`);
+        }
       }
     }
 

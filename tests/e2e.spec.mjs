@@ -151,10 +151,10 @@ async function run() {
     throw new Error('Found Chinese characters in rendered DOM!');
   }
 
-  // Assert all 8 unit cards rendered & all cover images loaded with naturalWidth > 0
+  // Assert all 10 unit cards rendered & all cover images loaded with naturalWidth > 0
   const unitCount = await page.locator('main button').count();
-  if (unitCount !== 8) {
-    throw new Error(`Expected 8 unit cards on bookshelf, got ${unitCount}`);
+  if (unitCount !== 10) {
+    throw new Error(`Expected 10 unit cards on bookshelf, got ${unitCount}`);
   }
   await page.waitForTimeout(400);
   const brokenHomeImgs = await page.evaluate(() =>
@@ -190,7 +190,14 @@ async function run() {
   await page.waitForTimeout(250);
   await page.screenshot({ path: path.join(SCREENSHOT_DIR, '03_story_meadow.png') });
   await page.getByRole('button', { name: 'Close' }).click();
-  console.log('   ✓ Blending Board & Story Meadow verified.');
+
+  // Test 1st Grade Challenge modal (Word Sort + Missing Word)
+  await page.getByRole('button', { name: /Challenge/i }).click();
+  await page.waitForTimeout(250);
+  await page.getByRole('button', { name: /Missing Word/i }).click();
+  await page.waitForTimeout(200);
+  await page.getByRole('button', { name: 'Close' }).click();
+  console.log('   ✓ Blending Board, Story Meadow & 1st Grade Challenge verified.');
 
   // 4. Deep Playthrough of Unit 1 (NO SKIPPING Sounds, Blend, Spell, Book + Story Studio Try Next Page!)
   console.log('2. Deep interactive playthrough of Unit 1 (The Fat Cat)...');
@@ -227,8 +234,8 @@ async function run() {
   await page.waitForTimeout(300);
   console.log('   ✓ Stage 3 (Sound Boxes): spelled "sat" interactively!');
 
-  // Stage 4: Heart Words -> Open Book -> Rapid Double-Tap Next Page -> Story Studio Try Next Page -> Sticker!
-  await page.getByRole('button', { name: /Open My Book/i }).click();
+  // Stage 4: Heart Words -> Read to Me -> Rapid Double-Tap Next Page -> Story Quiz -> Open Gift Box -> Story Studio!
+  await page.getByRole('button', { name: /Read to Me/i }).click();
   await page.waitForTimeout(300);
   await page.getByRole('button', { name: /Sound-Out: OFF/i }).click();
   for (let p = 0; p < 5; p++) {
@@ -241,11 +248,19 @@ async function run() {
   await page.getByRole('button', { name: /Finish Book/i }).click();
   await page.waitForTimeout(550);
 
-  // Immediate Celebration Fireworks + Sticker Collected! Then open Story Studio to test Try Next Page!
+  // Story Comprehension Quiz -> answer Q1 ("On a mat") & skip to Gift Box!
+  await page.getByRole('button', { name: /On a mat/i }).click();
+  await page.waitForTimeout(950);
+  await page.getByRole('button', { name: /Skip to Gift/i }).click();
+  await page.waitForTimeout(300);
+
+  // Open Gift Box -> Fireworks + Sticker + Accessory Unlocked!
   const celebText = await page.locator('main').innerText();
   if (!celebText.includes('Book Complete!')) {
-    throw new Error(`Expected immediate Book Complete! celebration after Finish Book, got: ${celebText.slice(0, 120)}`);
+    throw new Error(`Expected Book Complete! celebration after quiz, got: ${celebText.slice(0, 120)}`);
   }
+  await page.getByRole('button', { name: /Open Gift Box/i }).click({ force: true });
+  await page.waitForTimeout(350);
   await page.getByRole('button', { name: /Story Studio/i }).click();
   await page.waitForTimeout(250);
 
@@ -269,19 +284,19 @@ async function run() {
   await page.getByRole('button', { name: /Back to Map/i }).click();
   await page.waitForTimeout(300);
 
-  // Assert Meadow shows 1/8 AND persists across reload
+  // Assert Meadow shows 1/10 AND persists across reload
   const meadowText = await page.getByRole('button', { name: /Meadow/i }).innerText();
-  if (!meadowText.includes('1/8')) {
-    throw new Error(`Expected Meadow to show 1/8 unlocked, got: ${meadowText}`);
+  if (!meadowText.includes('1/10')) {
+    throw new Error(`Expected Meadow to show 1/10 unlocked, got: ${meadowText}`);
   }
   await page.reload({ waitUntil: 'networkidle' });
   const meadowAfterReload = await page.getByRole('button', { name: /Meadow/i }).innerText();
-  if (!meadowAfterReload.includes('1/8')) {
+  if (!meadowAfterReload.includes('1/10')) {
     throw new Error(`localStorage persistence failed after reload! Got: ${meadowAfterReload}`);
   }
-  console.log('   ✓ Stage 4 (6-Page Book + Rapid Double-Tap + Story Studio Try Next Page + Sticker Persistence) verified!');
+  console.log('   ✓ Stage 4 (6-Page Book + Quiz + Gift Box + Story Studio + Sticker Persistence) verified!');
 
-  // 5. Walk through ALL 8 units across all 4 stages & all 48 storybook pages
+  // 5. Walk through ALL 10 units across all 4 stages & all 60 storybook pages
   const unitTitles = [
     'The Fat Cat',
     'The Big Pig',
@@ -291,6 +306,8 @@ async function run() {
     'Cake by the Lake',
     'Bee in the Tree',
     'Star at the Farm',
+    'Rain on the Trail',
+    'Toad by the Boat',
   ];
 
   for (let u = 0; u < unitTitles.length; u++) {
@@ -317,7 +334,7 @@ async function run() {
     await page.getByRole('button', { name: /Skip to Story/i }).click();
     await page.waitForTimeout(200);
 
-    await page.getByRole('button', { name: /Open My Book/i }).click();
+    await page.getByRole('button', { name: /Read by Myself/i }).click();
     await page.waitForTimeout(250);
 
     for (let p = 0; p < 6; p++) {

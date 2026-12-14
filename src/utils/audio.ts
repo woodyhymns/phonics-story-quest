@@ -195,6 +195,10 @@ export function playPrompt(promptKey: string, fallbackText?: string): Promise<vo
   return playMp3(`${BASE}audio/prompts/${promptKey}.mp3?${AUDIO_VERSION}`, fallbackText);
 }
 
+export function playQuizAudio(quizId: string, fallbackText?: string): Promise<void> {
+  return playMp3(`${BASE}audio/quiz/${quizId}.mp3?${AUDIO_VERSION}`, fallbackText);
+}
+
 const prefetchedUrls = new Set<string>();
 
 /** Quietly warm the Service Worker cache for a unit's phonemes, words, and story sentences. */

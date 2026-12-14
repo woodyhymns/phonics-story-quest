@@ -18,6 +18,7 @@ vi.mock('../utils/audio', () => ({
     return Promise.resolve();
   }),
   playPrompt: vi.fn(() => Promise.resolve()),
+  playQuizAudio: vi.fn(() => Promise.resolve()),
   playBlendSequence: vi.fn((_letters, _word, onStep) => {
     onStep?.(0);
     onStep?.(-1);
@@ -112,9 +113,9 @@ describe('Core Phonics Interactive Components (UT)', () => {
     const onComplete = vi.fn();
     render(<MiniBook unit={UNITS[0]} onComplete={onComplete} />);
 
-    // Heart Words phase
+    // Heart Words phase -> choose Read to Me
     expect(screen.getByText('Heart Words')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: /Open My Book/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Read to Me/i }));
 
     // Book phase: toggle Sound-Out Mode
     const toggle = screen.getByRole('button', { name: /Sound-Out: OFF/i });
@@ -134,12 +135,16 @@ describe('Core Phonics Interactive Components (UT)', () => {
       });
     }
 
-    // Final page -> Finish Book -> Immediate Celebration & Sticker Fireworks!
+    // Final page -> Finish Book -> Story Quiz -> Open Gift Box Celebration!
     fireEvent.click(screen.getByRole('button', { name: /Finish Book/i }));
     await act(async () => {
       await vi.advanceTimersByTimeAsync(500);
     });
+    expect(screen.getByText(/Story Quiz/i)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Skip to Gift/i }));
     expect(screen.getByText(/Book Complete!/i)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Open Gift Box/i }));
+    expect(screen.getByText(/New Meadow Gift/i)).toBeInTheDocument();
 
     // Open optional Story Studio from Celebration (solve Page 1 & click Try Next Page regression test!)
     fireEvent.click(screen.getByRole('button', { name: /Story Studio/i }));
@@ -229,6 +234,13 @@ describe('Core Phonics Interactive Components (UT)', () => {
     });
     fireEvent.click(screen.getByRole('button', { name: /Add/i }));
     expect(screen.getByText(/Hear "duck"/i)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+
+    // Open 1st Grade Challenge modal (Word Sort + Missing Word)
+    fireEvent.click(screen.getByRole('button', { name: /Challenge/i }));
+    expect(screen.getByText('1st Grade Challenge')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Missing Word/i }));
+    expect(screen.getByText(/Tap the word that makes sense!/i)).toBeInTheDocument();
   });
 
   it('App: skipping does not award unearned stars; completing preserves tappedWords & shows Continue', async () => {

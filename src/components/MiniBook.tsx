@@ -15,8 +15,14 @@ import {
   Square,
   Play,
   MessageCircle,
+  Gift,
+  HelpCircle,
+  CheckCircle2,
 } from 'lucide-react';
 import { PhonicsUnit, StoryToken } from '../data/units';
+import { STORY_QUIZZES } from '../data/storyQuizzes';
+import { MEADOW_ACCESSORIES } from '../data/accessories';
+import { AccessoryIcon } from './StickerAlbum';
 import timingsData from '../data/timings.json';
 import { Illustration } from './Illustrations';
 import { StoryStudio } from './StoryStudio';
@@ -24,9 +30,11 @@ import {
   playWord,
   playSentenceWithSync,
   playPrompt,
+  playQuizAudio,
   playBlendSequence,
   playPopSfx,
   playSuccessSfx,
+  playGentleTryAgainSfx,
   playFanfareSfx,
   stopCurrentSpeech,
 } from '../utils/audio';
@@ -50,8 +58,19 @@ export const MiniBook: React.FC<Props> = ({
   onUnlockSticker,
   onWordTapped,
 }) => {
-  const [phase, setPhase] = useState<'heart' | 'book' | 'studio' | 'celebrate'>('heart');
+  const [phase, setPhase] = useState<'heart' | 'book' | 'quiz' | 'studio' | 'celebrate'>('heart');
+  const [readMode, setReadMode] = useState<'readToMe' | 'readByMyself'>('readToMe');
   const [tappedHeart, setTappedHeart] = useState<Record<string, boolean>>({});
+
+  // Story Comprehension Quiz state
+  const quizQuestions = STORY_QUIZZES[unit.id] ?? [];
+  const [quizIdx, setQuizIdx] = useState(0);
+  const [quizWrongIdx, setQuizWrongIdx] = useState<number | null>(null);
+  const [quizCorrectIdx, setQuizCorrectIdx] = useState<number | null>(null);
+
+  // Gift Box Unboxing state
+  const [giftOpened, setGiftOpened] = useState(false);
+  const unitAccessory = MEADOW_ACCESSORIES.find((a) => a.unitId === unit.id);
 
   const [pageIdx, setPageIdx] = useState(0);
   const [visitedPages, setVisitedPages] = useState<Record<number, boolean>>({ 0: true });
@@ -126,9 +145,38 @@ export const MiniBook: React.FC<Props> = ({
     }
     if (phase === 'book' && !bookIntroRef.current) {
       bookIntroRef.current = true;
-      playPrompt('book_intro', 'Time to read your book! Tap any word for help.');
+      if (readMode === 'readToMe') {
+        playPrompt('book_intro', 'Time to read your book! Tap any word for help.');
+      }
     }
-  }, [phase]);
+  }, [phase, readMode]);
+
+  // In "Read to Me" mode, auto-narrate each page with karaoke word sync; in "Read by Myself", stay quiet so she reads independently!
+  useEffect(() => {
+    if (phase !== 'book' || readMode !== 'readToMe') return;
+    let cancelled = false;
+    const timer = window.setTimeout(() => {
+      if (!cancelled) {
+        playSentenceWithSync(page.id, page.sentence, TIMINGS[page.id], (idx) => {
+          if (!cancelled) setActiveTokenIdx(idx);
+        });
+      }
+    }, 350);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [phase, pageIdx, page, readMode]);
+
+  useEffect(() => {
+    if (phase === 'quiz' && quizQuestions[quizIdx]) {
+      const q = quizQuestions[quizIdx];
+      const timer = window.setTimeout(() => {
+        if (isMountedRef.current) playQuizAudio(q.id, q.question);
+      }, 220);
+      return () => window.clearTimeout(timer);
+    }
+  }, [phase, quizIdx, quizQuestions]);
 
   const handleHeartTap = (word: string) => {
     playPopSfx();
@@ -296,7 +344,14 @@ export const MiniBook: React.FC<Props> = ({
     } else {
       turnTimerRef.current = window.setTimeout(() => {
         turnTimerRef.current = null;
-        triggerCelebration();
+        if (readAllPages && quizQuestions.length > 0) {
+          setQuizIdx(0);
+          setQuizWrongIdx(null);
+          setQuizCorrectIdx(null);
+          setPhase('quiz');
+        } else {
+          triggerCelebration();
+        }
       }, 450);
     }
   };
@@ -337,17 +392,49 @@ export const MiniBook: React.FC<Props> = ({
   const triggerCelebration = () => {
     if (readAllPages) {
       onUnlockSticker?.();
-      playFanfareSfx();
-      fireCelebrationFireworks();
-      window.setTimeout(() => {
-        if (isMountedRef.current) {
-          playPrompt('you_did_it', 'Awesome! You read the whole book!');
-        }
-      }, 450);
+      setGiftOpened(false);
+      playSuccessSfx();
     } else {
       playSuccessSfx();
     }
     setPhase('celebrate');
+  };
+
+  const handleOpenGiftBox = () => {
+    if (giftOpened) return;
+    setGiftOpened(true);
+    playFanfareSfx();
+    fireCelebrationFireworks();
+    window.setTimeout(() => {
+      if (isMountedRef.current) {
+        playPrompt('you_did_it', 'Awesome! You read the whole book!');
+      }
+    }, 450);
+  };
+
+  const handleAnswerQuiz = (choiceIdx: number) => {
+    const q = quizQuestions[quizIdx];
+    if (!q || quizCorrectIdx !== null) return;
+    if (choiceIdx === q.answerIdx) {
+      playSuccessSfx();
+      setQuizCorrectIdx(choiceIdx);
+      setQuizWrongIdx(null);
+      window.setTimeout(() => {
+        if (!isMountedRef.current) return;
+        if (quizIdx + 1 < quizQuestions.length) {
+          setQuizIdx((i) => i + 1);
+          setQuizCorrectIdx(null);
+        } else {
+          triggerCelebration();
+        }
+      }, 850);
+    } else {
+      playGentleTryAgainSfx();
+      setQuizWrongIdx(choiceIdx);
+      window.setTimeout(() => {
+        if (isMountedRef.current) setQuizWrongIdx(null);
+      }, 450);
+    }
   };
 
   const handleFinishStudio = () => {
@@ -413,13 +500,86 @@ export const MiniBook: React.FC<Props> = ({
           })}
         </div>
 
-        <button
-          onClick={() => setPhase('book')}
-          className="wood-btn bg-[#6B9B7B] text-[#FFFDF9] font-display font-bold text-2xl px-10 py-4 rounded-3xl flex items-center gap-3 cursor-pointer"
-        >
-          <BookOpen className="w-7 h-7" />
-          Open My Book
-        </button>
+        <div className="flex flex-wrap items-center justify-center gap-3">
+          <button
+            onClick={() => {
+              setReadMode('readToMe');
+              setPhase('book');
+            }}
+            className="wood-btn bg-[#6B9B7B] text-[#FFFDF9] font-display font-bold text-xl sm:text-2xl px-8 py-4 rounded-3xl flex items-center gap-3 cursor-pointer"
+          >
+            <Volume2 className="w-6 h-6" />
+            Read to Me
+          </button>
+          <button
+            onClick={() => {
+              setReadMode('readByMyself');
+              setPhase('book');
+            }}
+            className="wood-btn bg-[#D97757] text-[#FFFDF9] font-display font-bold text-xl sm:text-2xl px-8 py-4 rounded-3xl flex items-center gap-3 cursor-pointer"
+          >
+            <BookOpen className="w-6 h-6" />
+            Read by Myself
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  // Phase 2.25: Story Comprehension Quiz (RAZ G/H Bridge!)
+  if (phase === 'quiz' && quizQuestions[quizIdx]) {
+    const q = quizQuestions[quizIdx];
+    return (
+      <div className="flex flex-col items-center justify-center h-full max-w-2xl mx-auto px-4 gap-5 animate-pop">
+        <div className="storybook-card rounded-[2.5rem] p-6 sm:p-8 w-full space-y-5 text-center">
+          <div className="flex items-center justify-between">
+            <span className="inline-flex items-center gap-1.5 bg-[#EBF3F8] text-[#446D8A] font-display font-bold px-3.5 py-1 rounded-full text-xs">
+              <HelpCircle className="w-4 h-4" />
+              Story Quiz · {quizIdx + 1} / {quizQuestions.length}
+            </span>
+            <button
+              onClick={triggerCelebration}
+              className="text-xs font-display font-bold text-[#9A8B7C] hover:text-[#3D322A] cursor-pointer"
+            >
+              Skip to Gift →
+            </button>
+          </div>
+
+          <div className="flex flex-col items-center gap-3">
+            <button
+              onClick={() => playQuizAudio(q.id, q.question)}
+              className="wood-btn px-5 py-2 rounded-2xl bg-[#6395B8] text-white font-display font-bold text-sm flex items-center gap-2 cursor-pointer"
+            >
+              <Volume2 className="w-4 h-4" /> Listen to Question
+            </button>
+            <h2 className="text-2xl sm:text-3xl font-display font-bold text-[#3D322A] leading-snug">
+              {q.question}
+            </h2>
+          </div>
+
+          <div className="grid grid-cols-1 gap-3">
+            {q.choices.map((choice, cIdx) => {
+              const isCorrect = quizCorrectIdx === cIdx;
+              const isWrong = quizWrongIdx === cIdx;
+              return (
+                <button
+                  key={choice}
+                  onClick={() => handleAnswerQuiz(cIdx)}
+                  className={`wood-btn w-full py-4 px-5 rounded-2xl border-2 font-display font-bold text-lg sm:text-xl flex items-center justify-center gap-2 cursor-pointer transition-all ${
+                    isCorrect
+                      ? 'bg-[#6B9B7B] border-[#598769] text-white scale-102'
+                      : isWrong
+                      ? 'animate-shake bg-[#F2D5D9] border-[#D87A88] text-[#B85A69]'
+                      : 'bg-[#FAF5EC] border-[#EAE0D0] text-[#3D322A] hover:border-[#D97757]'
+                  }`}
+                >
+                  {isCorrect && <CheckCircle2 className="w-6 h-6" />}
+                  {choice}
+                </button>
+              );
+            })}
+          </div>
+        </div>
       </div>
     );
   }
@@ -444,14 +604,37 @@ export const MiniBook: React.FC<Props> = ({
             {readAllPages ? `You read "${unit.title}"!` : `Keep exploring "${unit.title}"!`}
           </h2>
           <div className="w-44 h-44 rounded-3xl bg-[#FAF5EC] border-2 border-[#EAE0D0] flex items-center justify-center animate-float my-2 p-2 overflow-hidden">
-            <Illustration name={unit.mascot} className="w-full h-full" />
+            {readAllPages && !giftOpened ? (
+              <button
+                onClick={handleOpenGiftBox}
+                aria-label="Open Gift Box"
+                className="w-full h-full rounded-2xl bg-gradient-to-br from-[#FBF0F2] to-[#FAF0DC] border-2 border-dashed border-[#D97757] flex flex-col items-center justify-center gap-2 cursor-pointer animate-hint-glow hover:scale-105 transition-transform"
+              >
+                <Gift className="w-16 h-16 text-[#D97757]" />
+                <span className="font-display font-bold text-sm text-[#C45E3E] px-2">
+                  Tap to Open Gift!
+                </span>
+              </button>
+            ) : (
+              <Illustration name={unit.mascot} className="w-full h-full" />
+            )}
           </div>
-          <p className="text-lg font-display font-bold text-[#6B9B7B] flex items-center gap-2">
+          <p className="text-lg font-display font-bold text-[#6B9B7B] flex flex-wrap items-center justify-center gap-2">
             <Star className="w-5 h-5 text-[#E6A93B] fill-[#E6A93B]" />
             {readAllPages
-              ? `Sticker Collected: ${unit.stickerName}`
+              ? giftOpened
+                ? `Unlocked ${unit.stickerName}${unitAccessory ? ` + ${unitAccessory.name}` : ''}!`
+                : 'Tap your glowing gift box above for fireworks & a surprise!'
               : `Read all ${unit.story.length} pages to collect ${unit.stickerName}!`}
           </p>
+          {readAllPages && giftOpened && unitAccessory && (
+            <div className="inline-flex items-center gap-2 bg-[#FAF0DC] border-2 border-[#E6C994] rounded-2xl px-4 py-1.5 animate-pop">
+              <AccessoryIcon icon={unitAccessory.icon} className="w-5 h-5" color={unitAccessory.color} />
+              <span className="font-display font-bold text-sm text-[#8A611C]">
+                New Meadow Gift: {unitAccessory.name}
+              </span>
+            </div>
+          )}
           {/* Dialogic Reading Conversation Prompt */}
           <div className="w-full bg-[#FAF5EC] border-2 border-[#EAE0D0] rounded-2xl px-5 py-3.5 text-left flex items-start gap-3">
             <MessageCircle className="w-5 h-5 text-[#D97757] shrink-0 mt-0.5" />

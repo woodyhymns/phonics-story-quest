@@ -18,6 +18,8 @@ const STORYBOOK_ART: Record<string, string> = {
   cake: 'images/cover_cake.jpg',
   bee: 'images/cover_bee.jpg',
   farm: 'images/cover_farm.jpg',
+  rain: 'images/cover_rain.jpg',
+  toad: 'images/cover_toad.jpg',
 
   // Unit 1-4 Word Cards
   sat: 'images/word_sat.jpg',
@@ -63,6 +65,20 @@ const STORYBOOK_ART: Record<string, string> = {
   barn: 'images/u8_p2.jpg',
   corn: 'images/u8_p3.jpg',
   fork: 'images/u8_p4.jpg',
+
+  // Unit 9-10 Non-Fiction Word Cards (100% distinct per word)
+  rain_drop: 'images/u9_p2.jpg',
+  trail: 'images/u9_p1.jpg',
+  snail: 'images/u9_p3.jpg',
+  rain_play: 'images/u9_p4.jpg',
+  rain_day: 'images/u9_p5.jpg',
+  rain_gray: 'images/u9_p6.jpg',
+  toad_hide: 'images/u10_p2.jpg',
+  boat: 'images/u10_p1.jpg',
+  road: 'images/u10_p3.jpg',
+  coat: 'images/u10_p4.jpg',
+  snow: 'images/u10_p5.jpg',
+  grow: 'images/u10_p6.jpg',
 
   // 48 Full Storybook Scenes (8 Units x 6 Pages)
   u1_p1: 'images/u1_p1.jpg',
@@ -113,6 +129,18 @@ const STORYBOOK_ART: Record<string, string> = {
   u8_p4: 'images/u8_p4.jpg',
   u8_p5: 'images/u8_p5.jpg',
   u8_p6: 'images/u8_p6.jpg',
+  u9_p1: 'images/u9_p1.jpg',
+  u9_p2: 'images/u9_p2.jpg',
+  u9_p3: 'images/u9_p3.jpg',
+  u9_p4: 'images/u9_p4.jpg',
+  u9_p5: 'images/u9_p5.jpg',
+  u9_p6: 'images/u9_p6.jpg',
+  u10_p1: 'images/u10_p1.jpg',
+  u10_p2: 'images/u10_p2.jpg',
+  u10_p3: 'images/u10_p3.jpg',
+  u10_p4: 'images/u10_p4.jpg',
+  u10_p5: 'images/u10_p5.jpg',
+  u10_p6: 'images/u10_p6.jpg',
 };
 
 export const Illustration: React.FC<Props> = ({ name, className = 'w-28 h-28' }) => {

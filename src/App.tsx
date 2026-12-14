@@ -27,6 +27,7 @@ import { BlendingBoard } from './components/BlendingBoard';
 import { FeedbackModal } from './components/FeedbackModal';
 import { PracticeWordsModal } from './components/PracticeWordsModal';
 import { RazCompanionModal } from './components/RazCompanionModal';
+import { ChallengeModal } from './components/ChallengeModal';
 import { stopCurrentSpeech, playPopSfx, prefetchUnitAudio } from './utils/audio';
 
 type Stage = 0 | 1 | 2 | 3;
@@ -35,6 +36,7 @@ interface ProgressState {
   completedStages: Record<string, Stage[]>;
   stickers: string[];
   tappedWords?: string[];
+  meadowGear?: Record<string, string>;
 }
 
 const STORAGE_KEY = 'phonics_adventure_progress_v1';
@@ -55,6 +57,8 @@ const UNIT_ACCENTS: Record<string, { badge: string; btn: string }> = {
   'unit-6': { badge: 'bg-[#C97B8B]', btn: 'bg-[#C97B8B]' },
   'unit-7': { badge: 'bg-[#D99B3B]', btn: 'bg-[#D99B3B]' },
   'unit-8': { badge: 'bg-[#8E74A8]', btn: 'bg-[#8E74A8]' },
+  'unit-9': { badge: 'bg-[#5A92B5]', btn: 'bg-[#5A92B5]' },
+  'unit-10': { badge: 'bg-[#598769]', btn: 'bg-[#598769]' },
 };
 
 function loadProgress(): ProgressState {
@@ -89,6 +93,7 @@ export function App() {
   const [showFeedback, setShowFeedback] = useState(false);
   const [showPracticeWords, setShowPracticeWords] = useState(false);
   const [showRaz, setShowRaz] = useState(false);
+  const [showChallenge, setShowChallenge] = useState(false);
 
   useEffect(() => {
     try {
@@ -147,10 +152,11 @@ export function App() {
       else if (showFeedback) setShowFeedback(false);
       else if (showPracticeWords) setShowPracticeWords(false);
       else if (showRaz) setShowRaz(false);
+      else if (showChallenge) setShowChallenge(false);
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [showParentModal, showStickers, showBlendingBoard, showFeedback, showPracticeWords, showRaz]);
+  }, [showParentModal, showStickers, showBlendingBoard, showFeedback, showPracticeWords, showRaz, showChallenge]);
 
   useEffect(() => {
     const onPopState = () => {
@@ -190,7 +196,16 @@ export function App() {
   };
 
   const handleResetProgress = () => {
-    setProgress({ completedStages: {}, stickers: [], tappedWords: [] });
+    setProgress({ completedStages: {}, stickers: [], tappedWords: [], meadowGear: {} });
+  };
+
+  const handleEquipAccessory = (stickerId: string, accessoryId: string | null) => {
+    setProgress((prev) => {
+      const nextGear = { ...(prev.meadowGear ?? {}) };
+      if (accessoryId) nextGear[stickerId] = accessoryId;
+      else delete nextGear[stickerId];
+      return { ...prev, meadowGear: nextGear };
+    });
   };
 
   const handleRecordTappedWord = (word: string) => {
@@ -295,6 +310,19 @@ export function App() {
             <button
               onClick={() => {
                 stopCurrentSpeech();
+                setShowChallenge(true);
+              }}
+              className="wood-btn bg-[#F2EDF7] hover:bg-[#E7DFF0] text-[#7D649C] font-display font-bold px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-2xl flex items-center gap-1.5 cursor-pointer text-xs sm:text-sm"
+              title="1st Grade Challenge"
+              aria-label="Challenge"
+            >
+              <Sparkles className="w-4 h-4" />
+              <span className="hidden sm:inline">Challenge</span>
+            </button>
+
+            <button
+              onClick={() => {
+                stopCurrentSpeech();
                 setShowPracticeWords(true);
               }}
               className="wood-btn bg-[#FAF5EC] hover:bg-[#F3ECE0] text-[#5C4E43] font-display font-bold px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-2xl border border-[#EAE0D0] flex items-center gap-1.5 cursor-pointer text-xs sm:text-sm"
@@ -371,19 +399,23 @@ export function App() {
             <div className="text-center space-y-1.5">
               <div className="inline-flex items-center gap-2 bg-[#FFFDF9] px-4 py-1.5 rounded-full border border-[#EAE0D0] text-[#8A7B6E] font-display font-semibold text-sm">
                 <Sparkles className="w-4 h-4 text-[#E6A93B]" />
-                8 Illustrated Storybooks · CVC to Bossy R
+                10 Illustrated Storybooks · CVC to Non-Fiction RAZ G/H
               </div>
               <h2 className="text-3xl sm:text-4xl font-display font-bold text-[#3D322A]">
                 Choose Your Story
               </h2>
             </div>
 
-            {/* Two Wooden Montessori Bookshelf Rows (4 Books per Shelf) */}
-            {[UNITS.slice(0, 4), UNITS.slice(4, 8)].map((shelfUnits, shelfIdx) => (
+            {/* Three Wooden Montessori Bookshelf Rows */}
+            {[UNITS.slice(0, 4), UNITS.slice(4, 8), UNITS.slice(8, 10)].map((shelfUnits, shelfIdx) => (
               <div key={shelfIdx} className="space-y-2.5">
                 <div className="flex items-center justify-between px-1">
                   <span className="text-xs font-display font-bold uppercase tracking-wider text-[#9A8B7C]">
-                    {shelfIdx === 0 ? 'Shelf 1 · First Readers (CVC & CCVC)' : 'Shelf 2 · Growing Readers (Digraphs to Bossy R)'}
+                    {shelfIdx === 0
+                      ? 'Shelf 1 · First Readers (CVC & CCVC)'
+                      : shelfIdx === 1
+                      ? 'Shelf 2 · Growing Readers (Digraphs to Bossy R)'
+                      : 'Shelf 3 · Non-Fiction Explorers (Long Vowels · RAZ G/H Bridge)'}
                   </span>
                   <span className="text-xs font-semibold text-[#B0A293]">6 pages each</span>
                 </div>
@@ -515,6 +547,8 @@ export function App() {
       {showStickers && (
         <StickerAlbum
           unlockedStickers={progress.stickers}
+          meadowGear={progress.meadowGear ?? {}}
+          onEquipAccessory={handleEquipAccessory}
           onClose={() => setShowStickers(false)}
         />
       )}
@@ -537,6 +571,9 @@ export function App() {
       )}
       {showRaz && (
         <RazCompanionModal onClose={() => setShowRaz(false)} />
+      )}
+      {showChallenge && (
+        <ChallengeModal onClose={() => setShowChallenge(false)} />
       )}
     </div>
   );
