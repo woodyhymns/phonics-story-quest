@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { X, Plus, Check, Star, Award, Pencil, Trash2, Users } from 'lucide-react';
+import { X, Plus, Check, Star, Award, Pencil, Trash2, Users, Flame } from 'lucide-react';
 import {
   ReaderProfile,
   AVATAR_CHOICES,
@@ -132,7 +132,7 @@ export const ProfileModal: React.FC<Props> = ({
                             </span>
                           )}
                         </div>
-                        <div className="flex items-center gap-2.5 mt-1 text-xs font-bold text-[#8A7B6E]">
+                        <div className="flex flex-wrap items-center gap-2 mt-1 text-xs font-bold text-[#8A7B6E]">
                           <span className="inline-flex items-center gap-1 text-[#8A611C]">
                             <Star className="w-3.5 h-3.5 text-[#E6A93B] fill-[#E6A93B]" />
                             {stats.stars}
@@ -140,6 +140,27 @@ export const ProfileModal: React.FC<Props> = ({
                           <span className="inline-flex items-center gap-1 text-[#B85A69]">
                             <Award className="w-3.5 h-3.5 text-[#D87A88]" />
                             {stats.stickers}/{UNITS.length}
+                          </span>
+                          <span
+                            className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full ${
+                              stats.streakDays > 0
+                                ? 'bg-[#FDF0E6] text-[#C45E3E]'
+                                : 'bg-[#F3ECE0] text-[#9A8B7C]'
+                            }`}
+                            title={
+                              stats.streakDays > 0
+                                ? `${stats.streakDays}-day reading streak`
+                                : 'Start a reading streak today'
+                            }
+                          >
+                            <Flame
+                              className={`w-3.5 h-3.5 ${
+                                stats.streakDays > 0
+                                  ? 'text-[#D97757] fill-[#E6A93B]'
+                                  : 'text-[#B5A798]'
+                              }`}
+                            />
+                            {stats.streakDays}d
                           </span>
                         </div>
                       </div>

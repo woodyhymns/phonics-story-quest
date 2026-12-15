@@ -103,7 +103,7 @@ function playMp3(url: string, fallbackText?: string, preserveSequence = false): 
   });
 }
 
-const AUDIO_VERSION = 'v15';
+const AUDIO_VERSION = 'v16';
 const BASE = import.meta.env.BASE_URL || '/';
 
 export function playMagicChimeSfx() {

@@ -70,6 +70,38 @@ const SORT_DECKS: SortDeck[] = [
       { word: 'zoom', bucket: 'right' },
     ],
   },
+  {
+    id: 'ai-ay-vs-oa-ow',
+    title: 'Long a (ai/ay) vs Long o (oa/ow)',
+    leftLabel: 'ai / ay (rain)',
+    rightLabel: 'oa / ow (boat)',
+    items: [
+      { word: 'rain', bucket: 'left' },
+      { word: 'boat', bucket: 'right' },
+      { word: 'play', bucket: 'left' },
+      { word: 'toad', bucket: 'right' },
+      { word: 'trail', bucket: 'left' },
+      { word: 'snow', bucket: 'right' },
+      { word: 'snail', bucket: 'left' },
+      { word: 'grow', bucket: 'right' },
+    ],
+  },
+  {
+    id: 'oi-oy-vs-ou-ow',
+    title: 'Diphthongs: oi/oy vs ou/ow',
+    leftLabel: 'oi / oy (joy)',
+    rightLabel: 'ou / ow (cloud)',
+    items: [
+      { word: 'joy', bucket: 'left' },
+      { word: 'cloud', bucket: 'right' },
+      { word: 'coin', bucket: 'left' },
+      { word: 'loud', bucket: 'right' },
+      { word: 'boy', bucket: 'left' },
+      { word: 'round', bucket: 'right' },
+      { word: 'soil', bucket: 'left' },
+      { word: 'town', bucket: 'right' },
+    ],
+  },
 ];
 
 interface ClozeItem {
@@ -87,6 +119,12 @@ const CLOZE_ITEMS: ClozeItem[] = [
   { id: 'c4', before: 'It is dark! Look at the big', after: '!', answer: 'star', choices: ['car', 'barn', 'star'] },
   { id: 'c5', before: 'A little bee sleeps in the tall', after: '.', answer: 'tree', choices: ['tree', 'seed', 'bee'] },
   { id: 'c6', before: 'The pig and dog eat sweet', after: '.', answer: 'corn', choices: ['fork', 'corn', 'barn'] },
+  { id: 'c7', before: 'A snail can come out in the', after: '.', answer: 'rain', choices: ['rain', 'road', 'ring'] },
+  { id: 'c8', before: 'A toad digs down under the soft', after: '.', answer: 'snow', choices: ['snow', 'snail', 'star'] },
+  { id: 'c9', before: 'Earth is a blue round world with white', after: '.', answer: 'clouds', choices: ['clouds', 'coins', 'claps'] },
+  { id: 'c10', before: 'Bright koi swim in the calm', after: '.', answer: 'pond', choices: ['pond', 'path', 'park'] },
+  { id: 'c11', before: 'Stars light up the wide night', after: '!', answer: 'sky', choices: ['sky', 'sea', 'soil'] },
+  { id: 'c12', before: 'A giant panda sits on a', after: 'to eat bamboo.', answer: 'rock', choices: ['rock', 'reef', 'ring'] },
 ];
 
 export const ChallengeModal: React.FC<Props> = ({ onClose }) => {

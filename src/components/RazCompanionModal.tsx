@@ -11,7 +11,7 @@ import {
   BookOpenCheck,
   Shuffle,
 } from 'lucide-react';
-import { RAZ_DECKS, RazLevel, splitIntoSoundChunks } from '../data/razWords';
+import { RAZ_DECKS, RazLevel, getRazSoundTiles } from '../data/razWords';
 import {
   playWord,
   playPhoneme,
@@ -180,13 +180,13 @@ export const RazCompanionModal: React.FC<Props> = ({ onClose }) => {
   };
 
   const customChunks = useMemo(
-    () => (activeCustom ? splitIntoSoundChunks(activeCustom) : []),
+    () => (activeCustom ? getRazSoundTiles(activeCustom) : []),
     [activeCustom]
   );
 
   const customTiles = useMemo(() => {
     if (!activeCustom) return [];
-    const arr = customChunks.map((ch, i) => ({
+    const arr = customChunks.map(({ letters: ch }, i) => ({
       ch,
       id: `${ch}-${i}`,
       sort: (ch.charCodeAt(0) * 11 + i * 7) % 23,
@@ -198,9 +198,9 @@ export const RazCompanionModal: React.FC<Props> = ({ onClose }) => {
   const handleTapCustomTile = (tile: { ch: string; id: string }) => {
     if (!activeCustom || filledIdx >= customChunks.length) return;
     const expected = customChunks[filledIdx];
-    if (tile.ch === expected) {
+    if (tile.ch === expected.letters) {
       playPopSfx();
-      playPhoneme(tile.ch);
+      playPhoneme(expected.soundKey);
       const nextIdx = filledIdx + 1;
       setFilledIdx(nextIdx);
       if (nextIdx === customChunks.length) {
@@ -507,7 +507,7 @@ export const RazCompanionModal: React.FC<Props> = ({ onClose }) => {
                 {practiceMode === 'spell' ? (
                   <div className="flex flex-col items-center gap-4">
                     <div className="flex items-center justify-center gap-2 flex-wrap">
-                      {customChunks.map((ch, idx) => {
+                      {customChunks.map(({ letters: ch }, idx) => {
                         const isFilled = idx < filledIdx;
                         return (
                           <div

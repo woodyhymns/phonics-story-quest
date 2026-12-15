@@ -83,6 +83,7 @@ export const MiniBook: React.FC<Props> = ({
 
   // Voice Recorder ("Read Aloud & Hear Yourself!")
   const [isRecording, setIsRecording] = useState(false);
+  const [micLevel, setMicLevel] = useState(0);
   const [recordings, setRecordings] = useState<Record<number, string>>({});
   const [recordError, setRecordError] = useState<string | null>(null);
   const [isPlayingBack, setIsPlayingBack] = useState(false);
@@ -90,8 +91,52 @@ export const MiniBook: React.FC<Props> = ({
   const chunksRef = useRef<Blob[]>([]);
   const recordingsRef = useRef<Record<number, string>>({});
   const voiceAudioElRef = useRef<HTMLAudioElement | null>(null);
+  const micAudioCtxRef = useRef<AudioContext | null>(null);
+  const micRafRef = useRef<number | null>(null);
   const turnTimerRef = useRef<number | null>(null);
   const isMountedRef = useRef(true);
+
+  const stopMicMonitor = () => {
+    if (micRafRef.current !== null) {
+      window.cancelAnimationFrame(micRafRef.current);
+      micRafRef.current = null;
+    }
+    if (micAudioCtxRef.current) {
+      micAudioCtxRef.current.close().catch(() => {});
+      micAudioCtxRef.current = null;
+    }
+    if (isMountedRef.current) setMicLevel(0);
+  };
+
+  const startMicMonitor = (stream: MediaStream) => {
+    stopMicMonitor();
+    try {
+      const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+      if (!AudioCtx) return;
+      const ctx = new AudioCtx();
+      const source = ctx.createMediaStreamSource(stream);
+      const analyser = ctx.createAnalyser();
+      analyser.fftSize = 256;
+      source.connect(analyser);
+      micAudioCtxRef.current = ctx;
+      const data = new Uint8Array(analyser.frequencyBinCount);
+      const tick = () => {
+        if (!isMountedRef.current || micAudioCtxRef.current !== ctx) return;
+        analyser.getByteTimeDomainData(data);
+        let sum = 0;
+        for (let i = 0; i < data.length; i++) {
+          const v = (data[i] - 128) / 128;
+          sum += v * v;
+        }
+        const rms = Math.sqrt(sum / data.length);
+        setMicLevel(Math.min(1, rms * 4.5));
+        micRafRef.current = window.requestAnimationFrame(tick);
+      };
+      tick();
+    } catch {
+      // Fall back to CSS wave animation if Web Audio API is restricted
+    }
+  };
 
   const heartIntroRef = useRef(false);
   const bookIntroRef = useRef(false);
@@ -108,6 +153,7 @@ export const MiniBook: React.FC<Props> = ({
     return () => {
       isMountedRef.current = false;
       if (turnTimerRef.current) window.clearTimeout(turnTimerRef.current);
+      stopMicMonitor();
       if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
         mediaRecorderRef.current.stop();
       }
@@ -129,6 +175,7 @@ export const MiniBook: React.FC<Props> = ({
       mediaRecorderRef.current.stop();
       setIsRecording(false);
     }
+    stopMicMonitor();
     if (voiceAudioElRef.current) {
       voiceAudioElRef.current.pause();
       setIsPlayingBack(false);
@@ -280,6 +327,7 @@ export const MiniBook: React.FC<Props> = ({
         }
       };
       recorder.onstop = () => {
+        stopMicMonitor();
         stream.getTracks().forEach((t) => t.stop());
         if (!isMountedRef.current) return;
         const actualMime =
@@ -298,8 +346,10 @@ export const MiniBook: React.FC<Props> = ({
       mediaRecorderRef.current = recorder;
       // 250ms timeslice ensures reliable chunk capture on mobile Android/iOS browsers
       recorder.start(250);
+      startMicMonitor(stream);
       setIsRecording(true);
     } catch {
+      stopMicMonitor();
       setIsRecording(false);
       setRecordError('Please allow microphone access to record your voice.');
     }
@@ -333,6 +383,7 @@ export const MiniBook: React.FC<Props> = ({
       mediaRecorderRef.current.stop();
       setIsRecording(false);
     }
+    stopMicMonitor();
     stopCurrentSpeech();
     playSuccessSfx();
     const nextStamped = { ...stampedPages, [pageIdx]: true };
@@ -696,6 +747,18 @@ export const MiniBook: React.FC<Props> = ({
     );
   }
 
+  const handleToggleReadMode = () => {
+    playPopSfx();
+    setReadMode((prev) => {
+      const next = prev === 'readToMe' ? 'readByMyself' : 'readToMe';
+      if (next === 'readByMyself') {
+        stopCurrentSpeech();
+        setActiveTokenIdx(null);
+      }
+      return next;
+    });
+  };
+
   // Phase 2: Open Hardcover Two-Page Spread Book (Landscape Tablet Optimized!)
   const isStamped = stampedPages[pageIdx];
   const hasRecording = Boolean(recordings[pageIdx]);
@@ -710,14 +773,14 @@ export const MiniBook: React.FC<Props> = ({
         </div>
       )}
       {/* Book Top Bar */}
-      <div className="w-full flex items-center justify-between storybook-card rounded-2xl px-5 py-2.5">
-        <div className="flex items-center gap-3">
-          <BookOpen className="w-5 h-5 text-[#D97757]" />
-          <span className="font-display font-bold text-[#3D322A] text-lg">
+      <div className="w-full flex flex-wrap sm:flex-nowrap items-center justify-between gap-2 storybook-card rounded-2xl px-3 sm:px-5 py-2">
+        <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1">
+          <BookOpen className="w-4 h-4 sm:w-5 sm:h-5 text-[#D97757] shrink-0" />
+          <span className="font-display font-bold text-[#3D322A] text-base sm:text-lg truncate">
             {unit.title}
           </span>
           {/* Page progress dots */}
-          <div className="hidden sm:flex items-center gap-1.5 ml-2">
+          <div className="hidden md:flex items-center gap-1.5 ml-1 shrink-0">
             {unit.story.map((p, i) => (
               <button
                 key={p.id}
@@ -733,29 +796,50 @@ export const MiniBook: React.FC<Props> = ({
               />
             ))}
           </div>
-          <span className="text-sm font-bold text-[#9A8B7C]">
+          <span className="text-xs sm:text-sm font-bold text-[#9A8B7C] bg-[#FAF5EC] border border-[#EAE0D0] px-2 py-0.5 rounded-full shrink-0 whitespace-nowrap">
             {pageIdx + 1} / {unit.story.length}
           </span>
         </div>
 
-        {/* Toggle Sound-Out Mode */}
-        <button
-          onClick={() => setSoundOutMode((v) => !v)}
-          className={`flex items-center gap-2 px-4 py-1.5 rounded-2xl font-display font-bold text-sm border-2 transition-all cursor-pointer ${
-            soundOutMode
-              ? 'bg-[#9B82B8] text-[#FFFDF9] border-[#886EA6]'
-              : 'bg-[#F5F0FA] text-[#7D649C] border-[#DDD2EB]'
-          }`}
-        >
-          <Wand2 className="w-4 h-4" />
-          {soundOutMode ? 'Sound-Out: ON' : 'Sound-Out: OFF'}
-        </button>
+        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+          {/* Quick Reading Mode Toggle Pill */}
+          <button
+            onClick={handleToggleReadMode}
+            aria-pressed={readMode === 'readToMe'}
+            className={`flex items-center gap-1.5 px-2.5 sm:px-3.5 py-1.5 rounded-2xl font-display font-bold text-xs sm:text-sm border-2 transition-all cursor-pointer whitespace-nowrap ${
+              readMode === 'readToMe'
+                ? 'bg-[#EBF4EE] text-[#4E7A5E] border-[#B7D4C1]'
+                : 'bg-[#FDF0E6] text-[#C45E3E] border-[#EAC6B0]'
+            }`}
+          >
+            {readMode === 'readToMe' ? (
+              <Volume2 className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
+            ) : (
+              <BookOpen className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
+            )}
+            {readMode === 'readToMe' ? 'Read to Me' : 'Read by Myself'}
+          </button>
+
+          {/* Toggle Sound-Out Mode */}
+          <button
+            onClick={() => setSoundOutMode((v) => !v)}
+            aria-pressed={soundOutMode}
+            className={`flex items-center gap-1.5 px-2.5 sm:px-3.5 py-1.5 rounded-2xl font-display font-bold text-xs sm:text-sm border-2 transition-all cursor-pointer whitespace-nowrap ${
+              soundOutMode
+                ? 'bg-[#9B82B8] text-[#FFFDF9] border-[#886EA6]'
+                : 'bg-[#F5F0FA] text-[#7D649C] border-[#DDD2EB]'
+            }`}
+          >
+            <Wand2 className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
+            {soundOutMode ? 'Sound-Out: ON' : 'Sound-Out: OFF'}
+          </button>
+        </div>
       </div>
 
       {/* Open Two-Page Hardcover Spread (activates at md:768px so phone landscape 844x390 also gets side-by-side!) */}
       <div
         key={page.id}
-        className="w-full flex-1 storybook-card rounded-[2rem] p-3.5 sm:p-5 grid grid-cols-1 md:grid-cols-2 gap-4 md:gap-6 items-center relative animate-pop"
+        className="w-full flex-1 storybook-card rounded-[2rem] p-3.5 sm:p-5 grid grid-cols-1 md:grid-cols-2 gap-4 md:gap-6 items-center relative animate-page-turn"
       >
         {/* Subtle center book crease on landscape tablets & phones */}
         <div className="hidden md:block absolute top-6 bottom-6 left-1/2 -translate-x-1/2 w-px bg-gradient-to-b from-transparent via-[#E0D2BC] to-transparent" />
@@ -835,14 +919,32 @@ export const MiniBook: React.FC<Props> = ({
 
             <button
               onClick={handleToggleRecord}
+              aria-pressed={isRecording}
               className={`wood-btn px-4 py-2.5 rounded-2xl font-display font-bold text-base flex items-center gap-2 cursor-pointer ${
                 isRecording
-                  ? 'bg-[#D85A6A] text-white animate-pulse'
+                  ? 'bg-[#D85A6A] text-white ring-4 ring-[#D85A6A]/30'
                   : 'bg-[#F3ECE0] hover:bg-[#EAE0D0] text-[#5C4E43]'
               }`}
             >
               {isRecording ? <Square className="w-4 h-4 fill-white" /> : <Mic className="w-5 h-5 text-[#D97757]" />}
               {isRecording ? 'Stop' : 'Record Me'}
+              {isRecording && (
+                <span
+                  className="inline-flex items-end gap-0.5 h-4 ml-0.5"
+                  aria-hidden="true"
+                >
+                  {[0.55, 1, 0.75, 0.45].map((weight, idx) => (
+                    <span
+                      key={idx}
+                      className="w-1 rounded-full bg-white/95 animate-wave-bar"
+                      style={{
+                        height: `${Math.round(Math.max(4, Math.min(16, (0.35 + micLevel * 0.65) * 16 * weight)))}px`,
+                        animationDelay: `${idx * 110}ms`,
+                      }}
+                    />
+                  ))}
+                </span>
+              )}
             </button>
 
             {hasRecording && !isRecording && (

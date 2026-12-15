@@ -14,6 +14,8 @@ import {
   MessageSquareHeart,
   BookMarked,
   BookOpenCheck,
+  Compass,
+  Flame,
 } from 'lucide-react';
 import { UNITS, PhonicsUnit } from './data/units';
 import { Illustration } from './components/Illustrations';
@@ -29,10 +31,13 @@ import { PracticeWordsModal } from './components/PracticeWordsModal';
 import { RazCompanionModal } from './components/RazCompanionModal';
 import { ChallengeModal } from './components/ChallengeModal';
 import { ProfileModal } from './components/ProfileModal';
+import { ProgressMapModal } from './components/ProgressMapModal';
 import {
   loadProfilesStore,
   saveProfilesStore,
   getProgressStorageKey,
+  getProfileStreak,
+  recordReadingActivity,
   ProfilesStore,
 } from './data/profiles';
 import { stopCurrentSpeech, playPopSfx, prefetchUnitAudio } from './utils/audio';
@@ -117,6 +122,29 @@ export function App() {
   const [showRaz, setShowRaz] = useState(false);
   const [showChallenge, setShowChallenge] = useState(false);
   const [showProfiles, setShowProfiles] = useState(false);
+  const [showPassport, setShowPassport] = useState(false);
+  const [streakDays, setStreakDays] = useState<number>(() =>
+    getProfileStreak(activeProfile.id).streakDays
+  );
+  const bgShellRef = React.useRef<HTMLDivElement | null>(null);
+
+  const anyModalOpen =
+    showParentModal ||
+    showStickers ||
+    showBlendingBoard ||
+    showFeedback ||
+    showPracticeWords ||
+    showRaz ||
+    showChallenge ||
+    showProfiles ||
+    showPassport;
+
+  useEffect(() => {
+    const el = bgShellRef.current as (HTMLDivElement & { inert?: boolean }) | null;
+    if (el) {
+      el.inert = anyModalOpen;
+    }
+  }, [anyModalOpen]);
 
   useEffect(() => {
     saveProfilesStore(profilesStore);
@@ -139,6 +167,7 @@ export function App() {
     setActiveUnit(null);
     setProfilesStore((prev) => ({ ...prev, activeId: id }));
     setProgress(loadProgress(id));
+    setStreakDays(getProfileStreak(id).streakDays);
   };
 
   const handleCreateProfile = (name: string, avatar: string) => {
@@ -151,6 +180,7 @@ export function App() {
       profiles: [...prev.profiles, newProfile],
     }));
     setProgress({ completedStages: {}, stickers: [], tappedWords: [], meadowGear: {} });
+    setStreakDays(0);
   };
 
   const handleUpdateProfile = (id: string, name: string, avatar: string) => {
@@ -183,6 +213,8 @@ export function App() {
   );
 
   const markStageDone = (unitId: string, doneStage: Stage, unlockStickerId?: string) => {
+    const updatedStreak = recordReadingActivity(activeProfile.id);
+    setStreakDays(updatedStreak.streakDays);
     setProgress((prev) => {
       const existing = prev.completedStages[unitId] ?? [];
       const nextStages = existing.includes(doneStage) ? existing : [...existing, doneStage];
@@ -228,10 +260,11 @@ export function App() {
       else if (showRaz) setShowRaz(false);
       else if (showChallenge) setShowChallenge(false);
       else if (showProfiles) setShowProfiles(false);
+      else if (showPassport) setShowPassport(false);
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [showParentModal, showStickers, showBlendingBoard, showFeedback, showPracticeWords, showRaz, showChallenge, showProfiles]);
+  }, [showParentModal, showStickers, showBlendingBoard, showFeedback, showPracticeWords, showRaz, showChallenge, showProfiles, showPassport]);
 
   useEffect(() => {
     const onPopState = () => {
@@ -302,6 +335,7 @@ export function App() {
 
   return (
     <div className="min-h-screen flex flex-col">
+      <div ref={bgShellRef} className="min-h-screen flex flex-col flex-1">
       {/* Top Navigation Bar: Full tools on Home (wrap-safe on 390px); Clean focus mode inside lessons! */}
       <header className="w-full px-3 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-2 bg-[#FFFDF9]/92 backdrop-blur-md border-b border-[#EAE0D0] sticky top-0 z-30">
         <div className="flex items-center gap-2 shrink-0">
@@ -383,6 +417,25 @@ export function App() {
                 <Illustration name={activeProfile.avatar} className="w-full h-full" />
               </div>
               <span className="max-w-20 truncate">{activeProfile.name}</span>
+              {streakDays > 0 && (
+                <span className="inline-flex items-center gap-0.5 text-[11px] font-bold text-[#D97757]">
+                  <Flame className="w-3.5 h-3.5 fill-[#D97757]" />
+                  {streakDays}
+                </span>
+              )}
+            </button>
+
+            <button
+              onClick={() => {
+                stopCurrentSpeech();
+                setShowPassport(true);
+              }}
+              className="wood-btn bg-[#EBF3F8] hover:bg-[#DCEAF4] text-[#446D8A] font-display font-bold px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-2xl flex items-center gap-1.5 cursor-pointer text-xs sm:text-sm"
+              title="Reading Passport"
+              aria-label="Passport"
+            >
+              <Compass className="w-4 h-4" />
+              <span className="hidden lg:inline">Passport</span>
             </button>
 
             <button
@@ -635,6 +688,7 @@ export function App() {
           </div>
         )}
       </main>
+      </div>
 
       {/* Modals */}
       {showParentModal && (
@@ -685,6 +739,15 @@ export function App() {
           onUpdate={handleUpdateProfile}
           onDelete={handleDeleteProfile}
           onClose={() => setShowProfiles(false)}
+        />
+      )}
+      {showPassport && (
+        <ProgressMapModal
+          readerName={activeProfile.name}
+          completedStages={progress.completedStages}
+          unlockedStickers={progress.stickers}
+          onJumpToUnit={handleOpenUnit}
+          onClose={() => setShowPassport(false)}
         />
       )}
     </div>

@@ -6,7 +6,8 @@ description: Mandatory release quality gates, audio/TTS rules, and Science-of-Re
 
 ## 1. Mandatory Release Quality Gate
 - **Always run `npm run verify` before pushing or telling the user a change is ready.**
-  `npm run verify` runs `test:ut` (Vitest + invariants), `tsc -b && vite build` (with auto-versioned `dist/sw.js`), and production-preview E2E (`tests/e2e.spec.mjs`).
+  `npm run verify` runs `check:audio` (Audio Quality & SHA-256 Ear-Verification Manifest Gate), `test:ut` (Vitest + invariants), `tsc -b && vite build` (with auto-versioned `dist/sw.js`), and production-preview E2E (`tests/e2e.spec.mjs`).
+- **Mandatory Audio Pronunciation Gate:** Whenever ANY MP3 in `public/audio/` is added or modified, you MUST listen to it by ear (`read_file` on the MP3) to verify accurate US English pronunciation (no French/German misreads, no wrong vowel length, no trailing vowel bleed), then run `node scripts/check_audio_gate.mjs --sign` to update `public/audio/verified_manifest.json`. CI will automatically block deploy if any audio file fails duration/loudness bounds or lacks an ear-verified SHA-256 signature.
 - **Zero-tolerance E2E assertions:**
   - 0 `console.error`, 0 `pageerror`, 0 failed network requests (`>= 400`), 0 broken images.
   - 0 `window.speechSynthesis.speak` robotic fallbacks.

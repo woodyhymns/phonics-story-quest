@@ -10,7 +10,8 @@
     "test:ut": "vitest run",
     "test:coverage": "vitest run --coverage",
     "test:e2e": "node tests/e2e.spec.mjs",
-    "verify": "npm run test:ut && npm run build && node scripts/run_e2e_preview.mjs"
+    "check:audio": "node scripts/check_audio_gate.mjs",
+    "verify": "npm run check:audio && npm run test:ut && npm run build && node scripts/run_e2e_preview.mjs"
   },
   "dependencies": {
     "canvas-confetti": "^1.9.3",

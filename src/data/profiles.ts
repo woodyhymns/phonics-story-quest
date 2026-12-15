@@ -17,6 +17,12 @@ export const AVATAR_CHOICES = [
 
 const PROFILES_KEY = 'phonics_story_quest_profiles_v1';
 const LEGACY_PROGRESS_KEY = 'phonics_adventure_progress_v1';
+const STREAKS_KEY = 'phonics_story_quest_streaks_v1';
+
+export interface ProfileStreak {
+  streakDays: number;
+  lastReadDate: string | null;
+}
 
 export interface ProfilesStore {
   activeId: string;
@@ -77,10 +83,95 @@ export function getProgressStorageKey(profileId: string): string {
     : `phonics_adventure_progress_${profileId}`;
 }
 
-export function getProfileSummaryStats(profileId: string): { stars: number; stickers: number } {
+function formatLocalDate(date: Date): string {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, '0');
+  const d = String(date.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+function getYesterdayLocalDate(date: Date): string {
+  const prev = new Date(date.getFullYear(), date.getMonth(), date.getDate() - 1);
+  return formatLocalDate(prev);
+}
+
+function loadStreaksMap(): Record<string, ProfileStreak> {
+  try {
+    const raw = localStorage.getItem(STREAKS_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {};
+    const clean: Record<string, ProfileStreak> = {};
+    for (const [id, entry] of Object.entries(parsed)) {
+      if (entry && typeof entry === 'object' && !Array.isArray(entry)) {
+        const rec = entry as Partial<ProfileStreak>;
+        const days = typeof rec.streakDays === 'number' && Number.isFinite(rec.streakDays) && rec.streakDays > 0
+          ? Math.floor(rec.streakDays)
+          : 0;
+        const lastReadDate =
+          typeof rec.lastReadDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(rec.lastReadDate)
+            ? rec.lastReadDate
+            : null;
+        clean[id] = { streakDays: days, lastReadDate };
+      }
+    }
+    return clean;
+  } catch {
+    return {};
+  }
+}
+
+function saveStreaksMap(map: Record<string, ProfileStreak>) {
+  try {
+    localStorage.setItem(STREAKS_KEY, JSON.stringify(map));
+  } catch {
+    // ignore quota errors
+  }
+}
+
+export function getProfileStreak(profileId: string, now: Date = new Date()): ProfileStreak {
+  const map = loadStreaksMap();
+  const entry = map[profileId];
+  if (!entry || !entry.lastReadDate || entry.streakDays <= 0) {
+    return { streakDays: 0, lastReadDate: entry?.lastReadDate ?? null };
+  }
+  const today = formatLocalDate(now);
+  const yesterday = getYesterdayLocalDate(now);
+  if (entry.lastReadDate === today || entry.lastReadDate === yesterday) {
+    return entry;
+  }
+  return { streakDays: 0, lastReadDate: entry.lastReadDate };
+}
+
+export function recordReadingActivity(profileId: string, now: Date = new Date()): ProfileStreak {
+  const map = loadStreaksMap();
+  const prev = map[profileId];
+  const today = formatLocalDate(now);
+  const yesterday = getYesterdayLocalDate(now);
+
+  let next: ProfileStreak;
+  if (prev?.lastReadDate === today) {
+    next = { streakDays: Math.max(1, prev.streakDays), lastReadDate: today };
+  } else if (prev?.lastReadDate === yesterday) {
+    next = { streakDays: Math.max(1, prev.streakDays) + 1, lastReadDate: today };
+  } else {
+    next = { streakDays: 1, lastReadDate: today };
+  }
+
+  map[profileId] = next;
+  saveStreaksMap(map);
+  return next;
+}
+
+export function getProfileSummaryStats(profileId: string): {
+  stars: number;
+  stickers: number;
+  streakDays: number;
+} {
+  const { streakDays } = getProfileStreak(profileId);
   try {
     const raw = localStorage.getItem(getProgressStorageKey(profileId));
-    if (!raw) return { stars: 0, stickers: 0 };
+    if (!raw) return { stars: 0, stickers: 0, streakDays };
     const parsed = JSON.parse(raw);
     const completed = parsed?.completedStages && typeof parsed.completedStages === 'object'
       ? parsed.completedStages
@@ -90,8 +181,8 @@ export function getProfileSummaryStats(profileId: string): { stars: number; stic
       0
     );
     const stickers = Array.isArray(parsed?.stickers) ? parsed.stickers.length : 0;
-    return { stars, stickers };
+    return { stars, stickers, streakDays };
   } catch {
-    return { stars: 0, stickers: 0 };
+    return { stars: 0, stickers: 0, streakDays };
   }
 }

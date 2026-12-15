@@ -56,6 +56,16 @@
   50% { box-shadow: 0 0 0 12px rgba(230, 169, 59, 0); }
 }
 
+@keyframes waveBar {
+  0%, 100% { transform: scaleY(0.32); }
+  50% { transform: scaleY(1); }
+}
+
+@keyframes pageTurnIn {
+  0% { opacity: 0; transform: translateX(10px) scale(0.985); }
+  100% { opacity: 1; transform: translateX(0) scale(1); }
+}
+
 .animate-float {
   animation: floatSlow 3.6s ease-in-out infinite;
 }
@@ -70,6 +80,26 @@
 
 .animate-hint-glow {
   animation: pulseGlow 1.6s ease-in-out infinite;
+}
+
+.animate-wave-bar {
+  transform-origin: bottom center;
+  animation: waveBar 0.72s ease-in-out infinite;
+}
+
+.animate-page-turn {
+  animation: pageTurnIn 0.28s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-float,
+  .animate-pop,
+  .animate-shake,
+  .animate-hint-glow,
+  .animate-wave-bar,
+  .animate-page-turn {
+    animation: none;
+  }
 }
 
 /* Soft picture-book card elevation */
