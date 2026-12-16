@@ -32,6 +32,7 @@ import { RazCompanionModal } from './components/RazCompanionModal';
 import { ChallengeModal } from './components/ChallengeModal';
 import { ProfileModal } from './components/ProfileModal';
 import { ProgressMapModal } from './components/ProgressMapModal';
+import { DailyGoalBanner } from './components/DailyGoalBanner';
 import {
   loadProfilesStore,
   saveProfilesStore,
@@ -396,9 +397,22 @@ export function App() {
               })}
             </div>
 
-            <div className="flex items-center gap-1 bg-[#FAF0DC] px-3 py-1.5 rounded-2xl border border-[#EED9B0] shrink-0">
-              <Star className="w-4 h-4 text-[#E6A93B] fill-[#E6A93B]" />
-              <span className="font-display font-bold text-[#8A611C] text-sm">{totalStars}</span>
+            <div className="flex items-center gap-1.5 shrink-0">
+              <button
+                onClick={() => {
+                  stopCurrentSpeech();
+                  setShowParentModal(true);
+                }}
+                className="hidden sm:flex items-center justify-center bg-[#F3ECE0] hover:bg-[#EAE0D0] text-[#D97757] p-2 rounded-2xl cursor-pointer"
+                title={`Parent Tip: ${activeUnit.title}`}
+                aria-label="Unit Parent Tip"
+              >
+                <BookHeart className="w-4 h-4" />
+              </button>
+              <div className="flex items-center gap-1 bg-[#FAF0DC] px-3 py-1.5 rounded-2xl border border-[#EED9B0]">
+                <Star className="w-4 h-4 text-[#E6A93B] fill-[#E6A93B]" />
+                <span className="font-display font-bold text-[#8A611C] text-sm">{totalStars}</span>
+              </div>
             </div>
           </>
         ) : (
@@ -550,6 +564,13 @@ export function App() {
                   : 'Choose Your Story'}
               </h2>
             </div>
+
+            {/* Daily 3-Step Reading Goal & Streak Banner */}
+            <DailyGoalBanner
+              profileId={activeProfile.id}
+              readerName={activeProfile.name}
+              refreshKey={totalStars}
+            />
 
             {/* Four Wooden Montessori Bookshelf Rows (4 Books per Shelf = 16 Books!) */}
             {[

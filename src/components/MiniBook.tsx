@@ -40,6 +40,7 @@ import {
 } from '../utils/audio';
 
 const TIMINGS = timingsData as unknown as Record<string, [number, number][]>;
+const VOWEL_GRAPHEMES = new Set(['a', 'e', 'i', 'o', 'u', 'ee', 'oo', 'ar', 'or', 'ai', 'ay', 'oa', 'ow', 'er', 'ir', 'ur']);
 
 interface Props {
   unit: PhonicsUnit;
@@ -79,7 +80,12 @@ export const MiniBook: React.FC<Props> = ({
   const [stampedPages, setStampedPages] = useState<Record<number, boolean>>({});
   const [soundOutMode, setSoundOutMode] = useState(false);
   const [activeTokenIdx, setActiveTokenIdx] = useState<number | null>(null);
-  const [blendingLetters, setBlendingLetters] = useState<{ word: string; letters: string[]; step: number } | null>(null);
+  const [blendingLetters, setBlendingLetters] = useState<{
+    word: string;
+    letters: string[];
+    soundKeys?: string[];
+    step: number;
+  } | null>(null);
 
   // Voice Recorder ("Read Aloud & Hear Yourself!")
   const [isRecording, setIsRecording] = useState(false);
@@ -237,7 +243,12 @@ export const MiniBook: React.FC<Props> = ({
     setActiveTokenIdx(idx);
     onWordTapped?.(token.cleanWord);
     if (soundOutMode && token.type === 'cvc' && token.letters) {
-      setBlendingLetters({ word: token.cleanWord, letters: token.letters, step: 0 });
+      setBlendingLetters({
+        word: token.cleanWord,
+        letters: token.letters,
+        soundKeys: token.soundKeys,
+        step: 0,
+      });
       await playBlendSequence(
         token.letters,
         token.cleanWord,
@@ -853,24 +864,65 @@ export const MiniBook: React.FC<Props> = ({
 
         {/* Right Page: Large Crisp Typography + Voice Controls */}
         <div className="w-full h-full flex flex-col items-center justify-between gap-5 py-2">
-          {/* Sound-out helper pill */}
-          <div className="min-h-11 flex items-center justify-center">
+          {/* Tactile Floating Word Decoder Card */}
+          <div className="min-h-20 w-full flex items-center justify-center">
             {blendingLetters && (
-              <div className="animate-pop flex items-center gap-2 bg-[#F5F0FA] border-2 border-[#D3C4E3] px-5 py-1.5 rounded-full">
-                {blendingLetters.letters.map((l, i) => (
-                  <span
-                    key={i}
-                    className={`text-2xl font-display font-bold px-2.5 py-0.5 rounded-xl transition-transform ${
-                      blendingLetters.step === i || blendingLetters.step === blendingLetters.letters.length
-                        ? 'bg-[#9B82B8] text-white scale-110'
-                        : 'text-[#6B5487]'
-                    }`}
-                  >
-                    {l}
-                  </span>
-                ))}
-                <span className="text-[#9B82B8] font-bold">→</span>
-                <span className="text-2xl font-display font-bold text-[#4F3B66]">{blendingLetters.word}</span>
+              <div
+                role="status"
+                aria-live="polite"
+                className="animate-pop flex flex-wrap items-center justify-center gap-2 sm:gap-2.5 bg-[#FFFDF9] border-2 border-[#E6D9C3] shadow-md px-4 py-2.5 rounded-3xl"
+              >
+                <div className="flex items-center gap-1.5 sm:gap-2">
+                  {blendingLetters.letters.map((l, i) => {
+                    const isSilent = blendingLetters.soundKeys?.[i] === 'silent';
+                    const isVowel = VOWEL_GRAPHEMES.has(l.toLowerCase()) && !isSilent;
+                    const isActive =
+                      blendingLetters.step === i ||
+                      blendingLetters.step === blendingLetters.letters.length;
+                    return (
+                      <div key={i} className="flex flex-col items-center gap-1">
+                        <span
+                          className={`min-w-10 h-11 sm:min-w-12 sm:h-12 px-2 rounded-2xl border-2 font-literacy font-bold text-2xl sm:text-3xl flex items-center justify-center transition-all ${
+                            isSilent
+                              ? 'bg-[#9B82B8] text-[#FFFDF9] border-[#886EA6]'
+                              : isVowel
+                              ? 'bg-[#D87A88] text-[#FFFDF9] border-[#C76876]'
+                              : 'bg-[#6395B8] text-[#FFFDF9] border-[#5283A6]'
+                          } ${isActive ? 'scale-110 ring-4 ring-[#E6A93B] shadow-sm' : 'opacity-90'}`}
+                        >
+                          {l}
+                        </span>
+                        {isSilent ? (
+                          <Sparkles
+                            className={`w-3 h-3 transition-transform ${
+                              isActive ? 'text-[#E6A93B] scale-125' : 'text-[#9B82B8]'
+                            }`}
+                          />
+                        ) : (
+                          <span
+                            className={`w-2 h-2 rounded-full transition-all ${
+                              isActive
+                                ? 'bg-[#E6A93B] scale-125'
+                                : isVowel
+                                ? 'bg-[#D87A88]/60'
+                                : 'bg-[#6395B8]/60'
+                            }`}
+                          />
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+                <ChevronRight className="w-5 h-5 text-[#C99A4E] shrink-0" />
+                <span
+                  className={`font-literacy font-bold text-2xl sm:text-3xl px-3 py-1 rounded-2xl border-2 transition-all ${
+                    blendingLetters.step === blendingLetters.letters.length
+                      ? 'bg-[#FAF0DC] border-[#E6A93B] text-[#3D322A] scale-105'
+                      : 'bg-[#FAF5EC] border-[#EAE0D0] text-[#5C4E43]'
+                  }`}
+                >
+                  {blendingLetters.word}
+                </span>
               </div>
             )}
           </div>

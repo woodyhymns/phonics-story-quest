@@ -1,8 +1,7 @@
 import React, { useState, useRef, useEffect, useCallback } from 'react';
-import { X, Volume2, Sparkles, CheckCircle2, Layers, BookOpenCheck, RotateCcw } from 'lucide-react';
+import { X, Volume2, Sparkles, CheckCircle2, Layers, BookOpenCheck, Music2, RotateCcw } from 'lucide-react';
 import {
   playWord,
-  playPopSfx,
   playSuccessSfx,
   playGentleTryAgainSfx,
   playFanfareSfx,
@@ -121,14 +120,41 @@ const CLOZE_ITEMS: ClozeItem[] = [
   { id: 'c6', before: 'The pig and dog eat sweet', after: '.', answer: 'corn', choices: ['fork', 'corn', 'barn'] },
   { id: 'c7', before: 'A snail can come out in the', after: '.', answer: 'rain', choices: ['rain', 'road', 'ring'] },
   { id: 'c8', before: 'A toad digs down under the soft', after: '.', answer: 'snow', choices: ['snow', 'snail', 'star'] },
-  { id: 'c9', before: 'Earth is a blue round world with white', after: '.', answer: 'clouds', choices: ['clouds', 'coins', 'claps'] },
-  { id: 'c10', before: 'Bright koi swim in the calm', after: '.', answer: 'pond', choices: ['pond', 'path', 'park'] },
+  { id: 'c9', before: 'Earth is a blue round world with white', after: '.', answer: 'clouds', choices: ['clouds', 'boots', 'lamps'] },
+  { id: 'c10', before: 'Bright koi swim in the calm', after: '.', answer: 'pond', choices: ['pond', 'path', 'plum'] },
   { id: 'c11', before: 'Stars light up the wide night', after: '!', answer: 'sky', choices: ['sky', 'sea', 'soil'] },
   { id: 'c12', before: 'A giant panda sits on a', after: 'to eat bamboo.', answer: 'rock', choices: ['rock', 'reef', 'ring'] },
 ];
 
+interface RhymeItem {
+  target: string;
+  answer: string;
+  choices: [string, string, string];
+}
+
+// Vary the answer position and include rhymes with different spellings.
+const RHYME_ITEMS: RhymeItem[] = [
+  { target: 'cake', answer: 'lake', choices: ['lake', 'frog', 'sun'] },
+  { target: 'pig', answer: 'big', choices: ['pit', 'big', 'hat'] },
+  { target: 'boat', answer: 'coat', choices: ['boy', 'car', 'coat'] },
+  { target: 'ship', answer: 'chip', choices: ['fish', 'chip', 'shop'] },
+  { target: 'sun', answer: 'run', choices: ['run', 'sit', 'moon'] },
+  { target: 'bee', answer: 'tree', choices: ['toy', 'boot', 'tree'] },
+  { target: 'town', answer: 'down', choices: ['down', 'toad', 'sky'] },
+  { target: 'wing', answer: 'ring', choices: ['win', 'ring', 'road'] },
+  { target: 'play', answer: 'day', choices: ['day', 'plum', 'rain'] },
+  { target: 'kite', answer: 'light', choices: ['kind', 'tree', 'light'] },
+];
+
+const GAMES = [
+  { id: 'sort', label: 'Word Sort', Icon: Layers, active: 'bg-[#B55334]' },
+  { id: 'cloze', label: 'Missing Word', Icon: BookOpenCheck, active: 'bg-[#416F90]' },
+  { id: 'rhyme', label: 'Rhyme Match', Icon: Music2, active: 'bg-[#785792]' },
+] as const;
+type Game = (typeof GAMES)[number]['id'];
+
 export const ChallengeModal: React.FC<Props> = ({ onClose }) => {
-  const [game, setGame] = useState<'sort' | 'cloze'>('sort');
+  const [game, setGame] = useState<Game>('sort');
 
   // Word Sort state
   const [deckIdx, setDeckIdx] = useState(0);
@@ -137,39 +163,69 @@ export const ChallengeModal: React.FC<Props> = ({ onClose }) => {
   const [rightBucket, setRightBucket] = useState<string[]>([]);
   const [wrongBucket, setWrongBucket] = useState<'left' | 'right' | null>(null);
 
-  // Fill-in-the-blank state
-  const [clozeIdx, setClozeIdx] = useState(0);
-  const [clozeSolved, setClozeSolved] = useState(false);
-  const [wrongCloze, setWrongCloze] = useState<string | null>(null);
+  // Save each result immediately so leaving during the celebration cannot
+  // lose an answer or strand a disabled round when the child returns.
+  const [completed, setCompleted] = useState({ cloze: 0, rhyme: 0 });
+  const [solved, setSolved] = useState(false);
+  const [wrongWord, setWrongWord] = useState<string | null>(null);
+  const timerRef = useRef<number | null>(null);
+  const turnRef = useRef(0);
 
-  const timersRef = useRef<number[]>([]);
-  const scheduleTimer = useCallback((fn: () => void, ms: number) => {
-    const id = window.setTimeout(() => {
-      timersRef.current = timersRef.current.filter((t) => t !== id);
+  const cancelTurn = useCallback(() => {
+    turnRef.current += 1;
+    if (timerRef.current !== null) window.clearTimeout(timerRef.current);
+    timerRef.current = null;
+    stopCurrentSpeech();
+  }, []);
+
+  useEffect(() => cancelTurn, [cancelTurn]);
+
+  const scheduleFeedback = (fn: () => void, ms: number) => {
+    if (timerRef.current !== null) window.clearTimeout(timerRef.current);
+    timerRef.current = window.setTimeout(() => {
+      timerRef.current = null;
       fn();
     }, ms);
-    timersRef.current.push(id);
-    return id;
-  }, []);
+  };
 
-  const clearTimers = useCallback(() => {
-    timersRef.current.forEach((id) => window.clearTimeout(id));
-    timersRef.current = [];
-  }, []);
+  const previewWord = (word: string) => {
+    cancelTurn();
+    setWrongBucket(null);
+    setWrongWord(null);
+    void playWord(word);
+  };
 
-  useEffect(() => {
-    return () => {
-      clearTimers();
-      stopCurrentSpeech();
-    };
-  }, [clearTimers]);
+  const playAnswer = (word: string, last: boolean, advance?: () => void) => {
+    const turn = turnRef.current;
+    // A stalled media request must not lock the word buttons indefinitely.
+    if (advance) scheduleFeedback(() => {
+      cancelTurn();
+      advance();
+    }, 6500);
+    void playWord(word).then(() => {
+      // The shared player also resolves its promise when interrupted.
+      if (turn !== turnRef.current) return;
+      if (last) playFanfareSfx();
+      else playSuccessSfx();
+      if (advance) scheduleFeedback(advance, 950);
+    });
+  };
+
+  const switchGame = (next: Game) => {
+    if (next === game) return;
+    cancelTurn();
+    setWrongBucket(null);
+    setWrongWord(null);
+    setSolved(false);
+    setGame(next);
+  };
 
   const deck = SORT_DECKS[deckIdx];
   const sortDone = sortIdx >= deck.items.length;
   const currentSortItem = !sortDone ? deck.items[sortIdx] : null;
 
   const resetSort = (nextDeckIdx = deckIdx) => {
-    clearTimers();
+    cancelTurn();
     setDeckIdx(nextDeckIdx);
     setSortIdx(0);
     setLeftBucket([]);
@@ -179,49 +235,38 @@ export const ChallengeModal: React.FC<Props> = ({ onClose }) => {
 
   const handleSortPick = (bucket: 'left' | 'right') => {
     if (!currentSortItem) return;
+    cancelTurn();
     if (bucket === currentSortItem.bucket) {
-      playPopSfx();
-      playWord(currentSortItem.word);
       if (bucket === 'left') setLeftBucket((prev) => [...prev, currentSortItem.word]);
       else setRightBucket((prev) => [...prev, currentSortItem.word]);
       setWrongBucket(null);
       const next = sortIdx + 1;
       setSortIdx(next);
-      if (next >= deck.items.length) {
-        scheduleTimer(() => playFanfareSfx(), 300);
-      } else {
-        scheduleTimer(() => playSuccessSfx(), 150);
-      }
+      playAnswer(currentSortItem.word, next === deck.items.length);
     } else {
       playGentleTryAgainSfx();
       setWrongBucket(bucket);
-      scheduleTimer(() => setWrongBucket(null), 420);
+      scheduleFeedback(() => setWrongBucket(null), 420);
     }
   };
 
-  const clozeDone = clozeIdx >= CLOZE_ITEMS.length;
-  const currentCloze = !clozeDone ? CLOZE_ITEMS[clozeIdx] : null;
+  const rounds = game === 'rhyme' ? RHYME_ITEMS : CLOZE_ITEMS;
+  const roundIndex = game === 'sort' ? 0 : completed[game] - Number(solved);
+  const round = rounds[roundIndex];
 
-  const handleClozePick = (word: string) => {
-    if (!currentCloze || clozeSolved) return;
-    if (word === currentCloze.answer) {
-      playSuccessSfx();
-      playWord(word);
-      setClozeSolved(true);
-      setWrongCloze(null);
-      scheduleTimer(() => {
-        const next = clozeIdx + 1;
-        setClozeIdx(next);
-        setClozeSolved(false);
-        if (next >= CLOZE_ITEMS.length) {
-          playFanfareSfx();
-        }
-      }, 1050);
-    } else {
+  const handlePick = (word: string) => {
+    if (game === 'sort' || !round || solved) return;
+    cancelTurn();
+    if (word !== round.answer) {
       playGentleTryAgainSfx();
-      setWrongCloze(word);
-      scheduleTimer(() => setWrongCloze(null), 420);
+      setWrongWord(word);
+      scheduleFeedback(() => setWrongWord(null), 650);
+      return;
     }
+    setWrongWord(null);
+    setSolved(true);
+    setCompleted((prev) => ({ ...prev, [game]: roundIndex + 1 }));
+    playAnswer(word, roundIndex + 1 === rounds.length, () => setSolved(false));
   };
 
   return (
@@ -231,18 +276,21 @@ export const ChallengeModal: React.FC<Props> = ({ onClose }) => {
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="storybook-card rounded-[2.25rem] max-w-3xl w-full max-h-[90vh] overflow-y-auto p-5 sm:p-6 animate-pop flex flex-col gap-4"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="challenge-title"
+        className="storybook-card rounded-[2.25rem] max-w-3xl w-full max-h-[90vh] overflow-y-auto p-3 sm:p-6 animate-pop flex flex-col gap-3 sm:gap-4"
       >
         {/* Header */}
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2.5 text-[#9B82B8]">
             <Sparkles className="w-6 h-6 text-[#E6A93B]" />
             <div>
-              <h3 className="text-xl sm:text-2xl font-display font-bold text-[#3D322A]">
+              <h3 id="challenge-title" className="text-lg sm:text-2xl font-display font-bold text-[#3D322A]">
                 1st Grade Challenge
               </h3>
-              <p className="text-xs font-semibold text-[#8A7B6E]">
-                Sort vowel patterns & complete story sentences
+              <p className="hidden sm:block text-xs font-semibold text-[#78695D]">
+                Sort, read and rhyme.
               </p>
             </div>
           </div>
@@ -255,36 +303,21 @@ export const ChallengeModal: React.FC<Props> = ({ onClose }) => {
           </button>
         </div>
 
-        {/* Game Switcher Tabs */}
-        <div className="flex items-center gap-2 bg-[#FAF5EC] p-1.5 rounded-2xl border border-[#EAE0D0] w-fit">
-          <button
-            onClick={() => {
-              clearTimers();
-              setGame('sort');
-            }}
-            className={`px-4 py-2 rounded-xl font-display font-bold text-sm flex items-center gap-1.5 cursor-pointer transition-all ${
-              game === 'sort'
-                ? 'bg-[#D97757] text-[#FFFDF9] shadow-xs'
-                : 'text-[#6E6054] hover:bg-[#F3ECE0]'
-            }`}
-          >
-            <Layers className="w-4 h-4" />
-            Word Sort
-          </button>
-          <button
-            onClick={() => {
-              clearTimers();
-              setGame('cloze');
-            }}
-            className={`px-4 py-2 rounded-xl font-display font-bold text-sm flex items-center gap-1.5 cursor-pointer transition-all ${
-              game === 'cloze'
-                ? 'bg-[#6395B8] text-[#FFFDF9] shadow-xs'
-                : 'text-[#6E6054] hover:bg-[#F3ECE0]'
-            }`}
-          >
-            <BookOpenCheck className="w-4 h-4" />
-            Missing Word
-          </button>
+        {/* Each game keeps its own progress. */}
+        <div role="group" aria-label="Choose a game" className="grid grid-cols-3 gap-1 bg-[#FAF5EC] p-1 rounded-2xl border border-[#EAE0D0]">
+          {GAMES.map(({ id, label, Icon, active }) => (
+            <button
+              key={id}
+              aria-pressed={game === id}
+              onClick={() => switchGame(id)}
+              className={`min-w-0 min-h-12 px-1 py-2 rounded-xl font-display font-bold text-xs sm:text-sm flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-2 cursor-pointer transition-colors ${
+                game === id ? `${active} text-white shadow-xs` : 'text-[#6E6054] hover:bg-[#F3ECE0]'
+              }`}
+            >
+              <Icon aria-hidden="true" className="w-4 h-4 shrink-0" />
+              {label}
+            </button>
+          ))}
         </div>
 
         {game === 'sort' ? (
@@ -313,7 +346,7 @@ export const ChallengeModal: React.FC<Props> = ({ onClose }) => {
                   Which basket does this word belong in? ({sortIdx + 1} / {deck.items.length})
                 </span>
                 <button
-                  onClick={() => playWord(currentSortItem.word)}
+                  onClick={() => previewWord(currentSortItem.word)}
                   className="wood-btn px-8 py-3 rounded-3xl bg-[#FFFDF9] border-2 border-[#DFD3C0] font-literacy font-bold text-4xl sm:text-5xl text-[#3D322A] flex items-center gap-3 cursor-pointer"
                 >
                   <span>{currentSortItem.word}</span>
@@ -387,55 +420,116 @@ export const ChallengeModal: React.FC<Props> = ({ onClose }) => {
             </div>
           </div>
         ) : (
-          /* Game 2: Fill in the Missing Word */
-          <div className="space-y-4">
-            {currentCloze ? (
-              <div className="bg-[#FAF5EC] rounded-3xl border-2 border-[#EAE0D0] p-6 space-y-5 text-center">
-                <span className="text-xs font-display font-bold text-[#9A8B7C]">
-                  Sentence {clozeIdx + 1} / {CLOZE_ITEMS.length} · Tap the word that makes sense!
-                </span>
-                <p className="font-literacy font-bold text-2xl sm:text-3xl text-[#3D322A] leading-relaxed">
-                  {currentCloze.before}{' '}
-                  <span
-                    className={`inline-block px-4 py-1 mx-1 rounded-2xl border-2 ${
-                      clozeSolved
-                        ? 'bg-[#6B9B7B] border-[#598769] text-white animate-pop'
-                        : 'bg-[#FFFDF9] border-dashed border-[#D97757] text-[#D97757]'
-                    }`}
-                  >
-                    {clozeSolved ? currentCloze.answer : '_____'}
-                  </span>{' '}
-                  {currentCloze.after}
-                </p>
-
-                <div className="flex flex-wrap items-center justify-center gap-3">
-                  {currentCloze.choices.map((word) => (
-                    <button
-                      key={word}
-                      onClick={() => handleClozePick(word)}
-                      className={`wood-btn px-6 py-3 rounded-2xl font-literacy font-bold text-2xl sm:text-3xl border-2 cursor-pointer transition-all ${
-                        wrongCloze === word
-                          ? 'animate-shake bg-[#F2D5D9] border-[#D87A88] text-[#B85A69]'
-                          : 'bg-[#F3DFB9] border-[#E0C79B] text-[#4E3B28] hover:-translate-y-0.5'
-                      }`}
-                    >
-                      {word}
-                    </button>
+          <div className="space-y-3">
+            {round ? (
+              <>
+                <div className="flex items-center gap-3">
+                  <span className="shrink-0 text-sm text-[#6E6054] font-display font-bold">
+                    {game === 'rhyme' ? 'Pair' : 'Sentence'} {roundIndex + 1} / {rounds.length}
+                  </span>
+                  <div className="flex flex-1 gap-1" aria-hidden="true">
+                    {rounds.map((_, i) => (
+                      <span
+                        key={i}
+                        className={`flex-1 h-2 rounded-full ${
+                          i < completed[game] ? 'bg-[#6B9B7B]' : i === roundIndex ? 'bg-[#E6A93B]' : 'bg-[#EAE0D0]'
+                        }`}
+                      />
+                    ))}
+                  </div>
+                </div>
+                <div
+                  aria-live="polite"
+                  aria-atomic="true"
+                  className="bg-[#FAF5EC] rounded-3xl border-2 border-[#EAE0D0] p-3 sm:p-5 text-center space-y-2"
+                >
+                  {'target' in round ? (
+                    <>
+                      <p className="text-sm sm:text-base font-display font-semibold text-[#6E6054]">
+                        Which word rhymes? Listen for the same ending sound.
+                      </p>
+                      <button
+                        disabled={solved}
+                        aria-label={`Listen to ${round.target}`}
+                        onClick={() => previewWord(round.target)}
+                        className="inline-flex items-center justify-center gap-3 rounded-2xl px-4 py-2 bg-[#FFFDF9] border-2 border-[#DED2E9] cursor-pointer"
+                      >
+                        <span className="font-literacy font-bold text-3xl sm:text-4xl text-[#3D322A]">{round.target}</span>
+                        <span className="flex items-center gap-1 text-[#735285] font-display font-bold text-sm">
+                          <Volume2 className="w-5 h-5" /> Listen
+                        </span>
+                      </button>
+                    </>
+                  ) : (
+                    <>
+                      <p className="text-sm font-display font-semibold text-[#6E6054]">Tap the word that makes sense!</p>
+                      <p className="font-literacy font-bold text-xl sm:text-3xl text-[#3D322A] leading-relaxed">
+                        {round.before}{' '}
+                        <span className={`inline-block px-3 py-0.5 rounded-xl border-2 ${
+                          solved
+                            ? 'bg-[#467556] border-[#467556] text-white animate-pop'
+                            : 'bg-[#FFFDF9] border-dashed border-[#D97757] text-[#B55334]'
+                        }`}>
+                          {solved ? round.answer : '_____'}
+                        </span>
+                        {/^[.!?,]/.test(round.after) ? '' : ' '}{round.after}
+                      </p>
+                    </>
+                  )}
+                </div>
+                <div className="grid grid-cols-3 gap-2 sm:gap-4">
+                  {round.choices.map((word) => (
+                    <div key={word} className="min-w-0 flex flex-col items-stretch gap-2">
+                      <button
+                        disabled={solved}
+                        onClick={() => handlePick(word)}
+                        className={`wood-btn min-h-14 rounded-2xl font-literacy font-bold text-lg sm:text-3xl border-2 cursor-pointer ${
+                          solved && round.answer === word
+                            ? 'bg-[#467556] border-[#467556] text-white animate-pop'
+                            : wrongWord === word
+                            ? 'animate-shake bg-[#F2D5D9] border-[#D87A88] text-[#823B44]'
+                            : 'bg-[#F3DFB9] border-[#E0C79B] text-[#4E3B28] hover:-translate-y-0.5'
+                        }`}
+                      >
+                        {word}
+                      </button>
+                      <button
+                        aria-label={`Hear hint: ${word}`}
+                        disabled={solved}
+                        onClick={() => previewWord(word)}
+                        className="min-h-11 rounded-xl flex items-center justify-center gap-1 text-[#385F78] hover:bg-[#DFEBF1] bg-[#EEF5F8] font-display font-semibold text-xs sm:text-sm disabled:opacity-50 cursor-pointer"
+                      >
+                        <Volume2 className="h-5 w-5" aria-hidden="true" />
+                        <span className="hidden sm:inline">Hear Hint</span>
+                      </button>
+                    </div>
                   ))}
                 </div>
-              </div>
+                <div role="status" className="min-h-6 flex justify-center items-center gap-2 font-display font-semibold text-sm sm:text-base text-center">
+                  {solved ? (
+                    <span className="inline-flex items-center gap-2 text-[#3D664B]">
+                      <CheckCircle2 className="w-5 h-5" />
+                      {'target' in round ? `${round.target} and ${round.answer} rhyme!` : 'You got it!'}
+                    </span>
+                  ) : wrongWord ? (
+                    <span className="text-[#923C40]">Listen and try again.</span>
+                  ) : (
+                    <span className="text-[#6E6054]">Tap a speaker, then pick a word.</span>
+                  )}
+                </div>
+              </>
             ) : (
               <div className="bg-[#F2F8F4] rounded-3xl border-2 border-[#BBD6C4] p-6 text-center space-y-3 animate-pop">
-                <div className="flex items-center justify-center gap-2 text-[#4C7A5C] font-display font-bold text-2xl">
+                <div role="status" className="flex items-center justify-center gap-2 text-[#4C7A5C] font-display font-bold text-2xl">
                   <CheckCircle2 className="w-7 h-7" />
-                  Super Reader! All sentences complete!
+                  {game === 'rhyme' ? `You matched all ${rounds.length} pairs!` : 'Super Reader! All sentences complete!'}
                 </div>
                 <button
                   onClick={() => {
-                    setClozeIdx(0);
-                    setClozeSolved(false);
+                    cancelTurn();
+                    setCompleted((prev) => ({ ...prev, [game]: 0 }));
                   }}
-                  className="wood-btn px-6 py-2.5 rounded-2xl bg-[#6395B8] text-white font-display font-bold text-sm inline-flex items-center gap-1.5 cursor-pointer"
+                  className="wood-btn px-6 py-2.5 rounded-2xl bg-[#416F90] text-white font-display font-bold text-sm inline-flex items-center gap-1.5 cursor-pointer"
                 >
                   <RotateCcw className="w-4 h-4" />
                   Play Again

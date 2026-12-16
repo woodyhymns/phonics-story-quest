@@ -18,10 +18,22 @@ export const AVATAR_CHOICES = [
 const PROFILES_KEY = 'phonics_story_quest_profiles_v1';
 const LEGACY_PROGRESS_KEY = 'phonics_adventure_progress_v1';
 const STREAKS_KEY = 'phonics_story_quest_streaks_v1';
+const DAILY_GOAL_KEY = 'phonics_story_quest_daily_goal_v1';
+export const DAILY_READING_GOAL = 3;
 
 export interface ProfileStreak {
   streakDays: number;
   lastReadDate: string | null;
+}
+
+export interface DailyGoalProgress {
+  todayCount: number;
+  goal: number;
+}
+
+interface StoredDailyEntry {
+  todayCount: number;
+  todayDate: string | null;
 }
 
 export interface ProfilesStore {
@@ -143,6 +155,51 @@ export function getProfileStreak(profileId: string, now: Date = new Date()): Pro
   return { streakDays: 0, lastReadDate: entry.lastReadDate };
 }
 
+function loadDailyGoalMap(): Record<string, StoredDailyEntry> {
+  try {
+    const raw = localStorage.getItem(DAILY_GOAL_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {};
+    const clean: Record<string, StoredDailyEntry> = {};
+    for (const [id, entry] of Object.entries(parsed)) {
+      if (entry && typeof entry === 'object' && !Array.isArray(entry)) {
+        const rec = entry as Partial<StoredDailyEntry>;
+        const count =
+          typeof rec.todayCount === 'number' && Number.isFinite(rec.todayCount) && rec.todayCount > 0
+            ? Math.floor(rec.todayCount)
+            : 0;
+        const todayDate =
+          typeof rec.todayDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(rec.todayDate)
+            ? rec.todayDate
+            : null;
+        clean[id] = { todayCount: count, todayDate };
+      }
+    }
+    return clean;
+  } catch {
+    return {};
+  }
+}
+
+function saveDailyGoalMap(map: Record<string, StoredDailyEntry>) {
+  try {
+    localStorage.setItem(DAILY_GOAL_KEY, JSON.stringify(map));
+  } catch {
+    // ignore quota errors
+  }
+}
+
+export function getDailyGoalProgress(profileId: string, now: Date = new Date()): DailyGoalProgress {
+  const map = loadDailyGoalMap();
+  const entry = map[profileId];
+  const today = formatLocalDate(now);
+  if (!entry || entry.todayDate !== today) {
+    return { todayCount: 0, goal: DAILY_READING_GOAL };
+  }
+  return { todayCount: entry.todayCount, goal: DAILY_READING_GOAL };
+}
+
 export function recordReadingActivity(profileId: string, now: Date = new Date()): ProfileStreak {
   const map = loadStreaksMap();
   const prev = map[profileId];
@@ -160,6 +217,14 @@ export function recordReadingActivity(profileId: string, now: Date = new Date())
 
   map[profileId] = next;
   saveStreaksMap(map);
+
+  // Also increment today's daily reading goal progress
+  const dailyMap = loadDailyGoalMap();
+  const prevDaily = dailyMap[profileId];
+  const nextCount = prevDaily?.todayDate === today ? prevDaily.todayCount + 1 : 1;
+  dailyMap[profileId] = { todayCount: nextCount, todayDate: today };
+  saveDailyGoalMap(dailyMap);
+
   return next;
 }
 
