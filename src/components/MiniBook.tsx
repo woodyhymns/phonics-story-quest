@@ -630,7 +630,7 @@ export const MiniBook: React.FC<Props> = ({
                 <div key={choice} className="flex items-stretch gap-2.5">
                   <button
                     type="button"
-                    aria-label={`Listen to choice: ${choice}`}
+                    aria-label={`Listen to option ${cIdx + 1}`}
                     onClick={() => speakQuizChoice(choice)}
                     className="wood-btn shrink-0 w-14 rounded-2xl bg-[#EBF3F8] hover:bg-[#DCEAF4] border-2 border-[#C7DCEB] text-[#446D8A] flex items-center justify-center cursor-pointer"
                     title="Listen to this choice"
