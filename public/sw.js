@@ -1,5 +1,5 @@
 // Offline-first, weak-network-resilient PWA Service Worker for Phonics Story Quest
-const CACHE_NAME = 'phonics-story-quest-v3';
+const CACHE_NAME = 'phonics-story-quest-v4';
 
 self.addEventListener('install', (event) => {
   self.skipWaiting();
@@ -17,10 +17,10 @@ self.addEventListener('activate', (event) => {
   self.clients.claim();
 });
 
-function fetchWithTimeout(request, timeoutMs) {
+function fetchWithTimeout(request, timeoutMs, init) {
   return new Promise((resolve, reject) => {
     const timer = setTimeout(() => reject(new Error('network-timeout')), timeoutMs);
-    fetch(request)
+    fetch(request, init)
       .then((res) => {
         clearTimeout(timer);
         resolve(res);
@@ -68,9 +68,9 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // App shell (index.html / navigation): 2.5s network timeout so weak Wi-Fi never hangs!
+  // App shell (index.html / navigation): bypass HTTP cache + 2.5s network timeout so weak Wi-Fi never hangs!
   event.respondWith(
-    fetchWithTimeout(event.request, 2500)
+    fetchWithTimeout(event.request, 2500, { cache: 'no-cache' })
       .then((res) => {
         if (res.status === 200) {
           const copy = res.clone();

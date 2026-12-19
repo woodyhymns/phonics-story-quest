@@ -31,6 +31,7 @@ import {
   playSentenceWithSync,
   playPrompt,
   playQuizAudio,
+  speakQuizChoice,
   playBlendSequence,
   playPopSfx,
   playSuccessSfx,
@@ -626,20 +627,31 @@ export const MiniBook: React.FC<Props> = ({
               const isCorrect = quizCorrectIdx === cIdx;
               const isWrong = quizWrongIdx === cIdx;
               return (
-                <button
-                  key={choice}
-                  onClick={() => handleAnswerQuiz(cIdx)}
-                  className={`wood-btn w-full py-4 px-5 rounded-2xl border-2 font-display font-bold text-lg sm:text-xl flex items-center justify-center gap-2 cursor-pointer transition-all ${
-                    isCorrect
-                      ? 'bg-[#6B9B7B] border-[#598769] text-white scale-102'
-                      : isWrong
-                      ? 'animate-shake bg-[#F2D5D9] border-[#D87A88] text-[#B85A69]'
-                      : 'bg-[#FAF5EC] border-[#EAE0D0] text-[#3D322A] hover:border-[#D97757]'
-                  }`}
-                >
-                  {isCorrect && <CheckCircle2 className="w-6 h-6" />}
-                  {choice}
-                </button>
+                <div key={choice} className="flex items-stretch gap-2.5">
+                  <button
+                    type="button"
+                    aria-label={`Listen to choice: ${choice}`}
+                    onClick={() => speakQuizChoice(choice)}
+                    className="wood-btn shrink-0 w-14 rounded-2xl bg-[#EBF3F8] hover:bg-[#DCEAF4] border-2 border-[#C7DCEB] text-[#446D8A] flex items-center justify-center cursor-pointer"
+                    title="Listen to this choice"
+                  >
+                    <Volume2 className="w-6 h-6" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleAnswerQuiz(cIdx)}
+                    className={`wood-btn flex-1 py-4 px-5 rounded-2xl border-2 font-display font-bold text-lg sm:text-xl flex items-center justify-center gap-2 cursor-pointer transition-all ${
+                      isCorrect
+                        ? 'bg-[#6B9B7B] border-[#598769] text-white scale-102'
+                        : isWrong
+                        ? 'animate-shake bg-[#F2D5D9] border-[#D87A88] text-[#B85A69]'
+                        : 'bg-[#FAF5EC] border-[#EAE0D0] text-[#3D322A] hover:border-[#D97757]'
+                    }`}
+                  >
+                    {isCorrect && <CheckCircle2 className="w-6 h-6" />}
+                    {choice}
+                  </button>
+                </div>
               );
             })}
           </div>

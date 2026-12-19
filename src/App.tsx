@@ -18,7 +18,7 @@ import {
   Flame,
 } from 'lucide-react';
 import { UNITS, PhonicsUnit } from './data/units';
-import { Illustration } from './components/Illustrations';
+import { Illustration, preloadIllustrations } from './components/Illustrations';
 import { WarmupBubbles } from './components/WarmupBubbles';
 import { BlendingTrain } from './components/BlendingTrain';
 import { WordBuilder } from './components/WordBuilder';
@@ -37,6 +37,9 @@ import {
   loadProfilesStore,
   saveProfilesStore,
   getProgressStorageKey,
+  getRazMasteredStorageKey,
+  getRazCustomStorageKey,
+  getRazMetaStorageKey,
   getProfileStreak,
   recordReadingActivity,
   ProfilesStore,
@@ -49,7 +52,9 @@ interface ProgressState {
   completedStages: Record<string, Stage[]>;
   stickers: string[];
   tappedWords?: string[];
+  tappedWordsMeta?: Record<string, { present: boolean; updatedAt: number }>;
   meadowGear?: Record<string, string>;
+  meadowGearMeta?: Record<string, { accessoryId: string | null; updatedAt: number }>;
 }
 
 const STAGE_ITEMS = [
@@ -91,9 +96,17 @@ function loadProgress(profileId: string): ProgressState {
               : {},
           stickers: Array.isArray(parsed.stickers) ? parsed.stickers : [],
           tappedWords: Array.isArray(parsed.tappedWords) ? parsed.tappedWords : [],
+          tappedWordsMeta:
+            parsed.tappedWordsMeta && typeof parsed.tappedWordsMeta === 'object'
+              ? parsed.tappedWordsMeta
+              : {},
           meadowGear:
             parsed.meadowGear && typeof parsed.meadowGear === 'object'
               ? parsed.meadowGear
+              : {},
+          meadowGearMeta:
+            parsed.meadowGearMeta && typeof parsed.meadowGearMeta === 'object'
+              ? parsed.meadowGearMeta
               : {},
         };
       }
@@ -101,7 +114,14 @@ function loadProgress(profileId: string): ProgressState {
   } catch {
     // ignore
   }
-  return { completedStages: {}, stickers: [], tappedWords: [], meadowGear: {} };
+  return {
+    completedStages: {},
+    stickers: [],
+    tappedWords: [],
+    tappedWordsMeta: {},
+    meadowGear: {},
+    meadowGearMeta: {},
+  };
 }
 
 export function App() {
@@ -110,9 +130,23 @@ export function App() {
     profilesStore.profiles.find((p) => p.id === profilesStore.activeId) ??
     profilesStore.profiles[0];
 
-  const [progress, setProgress] = useState<ProgressState>(() =>
-    loadProgress(activeProfile.id)
-  );
+  const [progressEntry, setProgressEntry] = useState<{
+    profileId: string;
+    data: ProgressState;
+  }>(() => ({
+    profileId: activeProfile.id,
+    data: loadProgress(activeProfile.id),
+  }));
+  const progress = progressEntry.data;
+  const setProgress = (
+    updater: ProgressState | ((prev: ProgressState) => ProgressState),
+    targetProfileId: string = activeProfile.id
+  ) => {
+    setProgressEntry((prev) => ({
+      profileId: targetProfileId,
+      data: typeof updater === 'function' ? updater(prev.data) : updater,
+    }));
+  };
   const [activeUnit, setActiveUnit] = useState<PhonicsUnit | null>(null);
   const [stage, setStage] = useState<Stage>(0);
   const [showParentModal, setShowParentModal] = useState(false);
@@ -152,22 +186,25 @@ export function App() {
   }, [profilesStore]);
 
   useEffect(() => {
+    // Structural guard: NEVER persist stale progress belonging to a previous profile
+    // into a newly selected profile's localStorage key during switches or async hydration.
+    if (progressEntry.profileId !== activeProfile.id) return;
     try {
       localStorage.setItem(
         getProgressStorageKey(activeProfile.id),
-        JSON.stringify(progress)
+        JSON.stringify(progressEntry.data)
       );
     } catch {
       // ignore
     }
-  }, [progress, activeProfile.id]);
+  }, [progressEntry, activeProfile.id]);
 
   const handleSelectProfile = (id: string) => {
     if (id === activeProfile.id) return;
     stopCurrentSpeech();
     setActiveUnit(null);
     setProfilesStore((prev) => ({ ...prev, activeId: id }));
-    setProgress(loadProgress(id));
+    setProgress(loadProgress(id), id);
     setStreakDays(getProfileStreak(id).streakDays);
   };
 
@@ -180,7 +217,17 @@ export function App() {
       activeId: id,
       profiles: [...prev.profiles, newProfile],
     }));
-    setProgress({ completedStages: {}, stickers: [], tappedWords: [], meadowGear: {} });
+    setProgress(
+      {
+        completedStages: {},
+        stickers: [],
+        tappedWords: [],
+        tappedWordsMeta: {},
+        meadowGear: {},
+        meadowGearMeta: {},
+      },
+      id
+    );
     setStreakDays(0);
   };
 
@@ -195,6 +242,9 @@ export function App() {
     if (profilesStore.profiles.length <= 1) return;
     try {
       localStorage.removeItem(getProgressStorageKey(id));
+      localStorage.removeItem(getRazMasteredStorageKey(id));
+      localStorage.removeItem(getRazCustomStorageKey(id));
+      localStorage.removeItem(getRazMetaStorageKey(id));
     } catch {
       // ignore
     }
@@ -204,7 +254,8 @@ export function App() {
     setProfilesStore({ activeId: nextActive, profiles: remaining });
     if (profilesStore.activeId === id) {
       setActiveUnit(null);
-      setProgress(loadProgress(nextActive));
+      setProgress(loadProgress(nextActive), nextActive);
+      setStreakDays(getProfileStreak(nextActive).streakDays);
     }
   };
 
@@ -214,7 +265,7 @@ export function App() {
   );
 
   const markStageDone = (unitId: string, doneStage: Stage, unlockStickerId?: string) => {
-    const updatedStreak = recordReadingActivity(activeProfile.id);
+    const updatedStreak = recordReadingActivity(activeProfile.id, `${unitId}:stage-${doneStage}`);
     setStreakDays(updatedStreak.streakDays);
     setProgress((prev) => {
       const existing = prev.completedStages[unitId] ?? [];
@@ -268,6 +319,15 @@ export function App() {
   }, [showParentModal, showStickers, showBlendingBoard, showFeedback, showPracticeWords, showRaz, showChallenge, showProfiles, showPassport]);
 
   useEffect(() => {
+    if (!activeUnit) return;
+    preloadIllustrations([
+      activeUnit.mascot,
+      ...activeUnit.words.map((w) => w.illustration),
+      ...activeUnit.story.map((p) => p.scene),
+    ]);
+  }, [activeUnit]);
+
+  useEffect(() => {
     const onPopState = () => {
       if (activeUnit) {
         stopCurrentSpeech();
@@ -305,30 +365,58 @@ export function App() {
   };
 
   const handleResetProgress = () => {
-    setProgress({ completedStages: {}, stickers: [], tappedWords: [], meadowGear: {} });
+    setProgress({
+      completedStages: {},
+      stickers: [],
+      tappedWords: [],
+      tappedWordsMeta: {},
+      meadowGear: {},
+      meadowGearMeta: {},
+    });
   };
 
   const handleEquipAccessory = (stickerId: string, accessoryId: string | null) => {
+    const now = Date.now();
     setProgress((prev) => {
       const nextGear = { ...(prev.meadowGear ?? {}) };
       if (accessoryId) nextGear[stickerId] = accessoryId;
       else delete nextGear[stickerId];
-      return { ...prev, meadowGear: nextGear };
+      const nextGearMeta = {
+        ...(prev.meadowGearMeta ?? {}),
+        [stickerId]: { accessoryId, updatedAt: now },
+      };
+      return { ...prev, meadowGear: nextGear, meadowGearMeta: nextGearMeta };
     });
   };
 
   const handleRecordTappedWord = (word: string) => {
+    const now = Date.now();
     setProgress((prev) => {
       const list = prev.tappedWords ?? [];
-      if (list.includes(word)) return prev;
-      return { ...prev, tappedWords: [word, ...list].slice(0, 24) };
+      const nextMeta = {
+        ...(prev.tappedWordsMeta ?? {}),
+        [word]: { present: true, updatedAt: now },
+      };
+      if (list.includes(word)) {
+        return { ...prev, tappedWordsMeta: nextMeta };
+      }
+      return {
+        ...prev,
+        tappedWords: [word, ...list].slice(0, 24),
+        tappedWordsMeta: nextMeta,
+      };
     });
   };
 
   const handleRemoveTappedWord = (word: string) => {
+    const now = Date.now();
     setProgress((prev) => ({
       ...prev,
       tappedWords: (prev.tappedWords ?? []).filter((w) => w !== word),
+      tappedWordsMeta: {
+        ...(prev.tappedWordsMeta ?? {}),
+        [word]: { present: false, updatedAt: now },
+      },
     }));
   };
 
@@ -746,7 +834,10 @@ export function App() {
         />
       )}
       {showRaz && (
-        <RazCompanionModal onClose={() => setShowRaz(false)} />
+        <RazCompanionModal
+          profileId={activeProfile.id}
+          onClose={() => setShowRaz(false)}
+        />
       )}
       {showChallenge && (
         <ChallengeModal onClose={() => setShowChallenge(false)} />

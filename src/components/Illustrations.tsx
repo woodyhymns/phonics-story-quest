@@ -1,4 +1,5 @@
-import React from 'react';
+import React, { useEffect, useRef, useState } from 'react';
+import { RefreshCw } from 'lucide-react';
 
 interface Props {
   name: string;
@@ -225,14 +226,108 @@ const STORYBOOK_ART: Record<string, string> = {
   u16_p6: 'images/u16_p6.jpg',
 };
 
-export const Illustration: React.FC<Props> = ({ name, className = 'w-28 h-28' }) => {
+const preloadedUrls = new Set<string>();
+
+export function getIllustrationUrl(name: string): string {
   const rel = STORYBOOK_ART[name] ?? 'images/cover_cat.jpg';
+  return `${BASE}${rel}`;
+}
+
+/**
+ * Quietly preloads a unit's illustrations in the background (e.g. while the child plays
+ * Stage 1 Sound Bubbles) so Stage 2 Blend, Stage 3 Spell, and Stage 4 Book appear instantly.
+ */
+export function preloadIllustrations(names: string[]): void {
+  if (typeof window === 'undefined' || typeof Image === 'undefined') return;
+  for (const name of names) {
+    const url = getIllustrationUrl(name);
+    if (preloadedUrls.has(url)) continue;
+    preloadedUrls.add(url);
+    const img = new Image();
+    img.decoding = 'async';
+    img.src = url;
+  }
+}
+
+const MAX_AUTO_RETRIES = 2;
+
+export const Illustration: React.FC<Props> = ({ name, className = 'w-28 h-28' }) => {
+  const baseUrl = getIllustrationUrl(name);
+  const [attempt, setAttempt] = useState(0);
+  const [status, setStatus] = useState<'loading' | 'loaded' | 'error'>('loading');
+  const imgRef = useRef<HTMLImageElement | null>(null);
+  const retryTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    if (retryTimerRef.current !== null) {
+      window.clearTimeout(retryTimerRef.current);
+      retryTimerRef.current = null;
+    }
+    setAttempt(0);
+    const el = imgRef.current;
+    if (el && el.complete && el.naturalWidth > 0) {
+      setStatus('loaded');
+    } else {
+      setStatus('loading');
+    }
+    return () => {
+      if (retryTimerRef.current !== null) {
+        window.clearTimeout(retryTimerRef.current);
+        retryTimerRef.current = null;
+      }
+    };
+  }, [baseUrl]);
+
+  const src = attempt === 0 ? baseUrl : `${baseUrl}?r=${attempt}`;
+
+  const handleError = () => {
+    if (attempt < MAX_AUTO_RETRIES) {
+      const delay = attempt === 0 ? 800 : 2000;
+      retryTimerRef.current = window.setTimeout(() => {
+        retryTimerRef.current = null;
+        setAttempt((a) => a + 1);
+      }, delay);
+    } else {
+      setStatus('error');
+    }
+  };
+
   return (
-    <img
-      src={`${BASE}${rel}`}
-      alt={name}
-      draggable={false}
-      className={`${className} object-cover rounded-2xl`}
-    />
+    <div className={`${className} relative overflow-hidden rounded-2xl bg-[#F3ECE0]`}>
+      {status === 'loading' && (
+        <div
+          aria-hidden="true"
+          className="absolute inset-0 bg-gradient-to-br from-[#F7F1E5] via-[#EFE5D4] to-[#F7F1E5] animate-pulse"
+        />
+      )}
+      {status === 'error' ? (
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            setStatus('loading');
+            setAttempt((a) => a + 1);
+          }}
+          className="absolute inset-0 flex flex-col items-center justify-center gap-1.5 text-[#8A7B6E] hover:text-[#3D322A] p-2 cursor-pointer"
+          aria-label={`Reload ${name} picture`}
+        >
+          <RefreshCw className="w-5 h-5" />
+          <span className="font-display font-bold text-[11px] leading-tight">Tap to reload</span>
+        </button>
+      ) : (
+        <img
+          ref={imgRef}
+          src={src}
+          alt={name}
+          decoding="async"
+          draggable={false}
+          onLoad={() => setStatus('loaded')}
+          onError={handleError}
+          className={`w-full h-full object-cover rounded-2xl transition-opacity duration-200 ${
+            status === 'loaded' ? 'opacity-100' : 'opacity-0'
+          }`}
+        />
+      )}
+    </div>
   );
 };

@@ -291,4 +291,40 @@ describe('Core Phonics Interactive Components (UT)', () => {
     expect(screen.queryByText('Parent Guide')).not.toBeInTheDocument();
     vi.useRealTimers();
   });
+
+  it('App: switching reader profiles never overwrites target profile storage with previous profile state', () => {
+    localStorage.setItem(
+      'phonics_story_quest_profiles_v1',
+      JSON.stringify({
+        activeId: 'default',
+        profiles: [
+          { id: 'default', name: 'Grace', avatar: 'cat' },
+          { id: 'p-leo', name: 'Leo', avatar: 'frog' },
+        ],
+      })
+    );
+    localStorage.setItem(
+      'phonics_adventure_progress_v1',
+      JSON.stringify({ completedStages: { 'unit-1': [0, 1] }, stickers: ['cat'], tappedWords: ['cat'] })
+    );
+    localStorage.setItem(
+      'phonics_adventure_progress_p-leo',
+      JSON.stringify({ completedStages: { 'unit-2': [0] }, stickers: ['pig'], tappedWords: ['pig'] })
+    );
+
+    render(<App />);
+    expect(screen.getByText(/Hi, Grace! Choose Your Story/i)).toBeInTheDocument();
+
+    // Switch to Leo (clicking a profile selects it and closes the modal)
+    fireEvent.click(screen.getByRole('button', { name: /Reader Profile/i }));
+    fireEvent.click(screen.getByText('Leo'));
+    expect(screen.getByText(/Hi, Leo! Choose Your Story/i)).toBeInTheDocument();
+
+    // Verify neither profile's localStorage was clobbered by the other!
+    const graceSaved = JSON.parse(localStorage.getItem('phonics_adventure_progress_v1') || '{}');
+    const leoSaved = JSON.parse(localStorage.getItem('phonics_adventure_progress_p-leo') || '{}');
+    expect(graceSaved.stickers).toEqual(['cat']);
+    expect(leoSaved.stickers).toEqual(['pig']);
+    expect(leoSaved.completedStages).toEqual({ 'unit-2': [0] });
+  });
 });

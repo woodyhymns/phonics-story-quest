@@ -228,6 +228,26 @@ export function playQuizAudio(quizId: string, fallbackText?: string): Promise<vo
   return playMp3(`${BASE}audio/quiz/${quizId}.mp3?${AUDIO_VERSION}`, fallbackText);
 }
 
+export function speakQuizChoice(text: string): Promise<void> {
+  stopCurrentSpeech();
+  return new Promise((resolve) => {
+    if (typeof window === 'undefined' || !('speechSynthesis' in window)) {
+      resolve();
+      return;
+    }
+    try {
+      const utter = new SpeechSynthesisUtterance(text);
+      utter.lang = 'en-US';
+      utter.rate = 0.88;
+      utter.onend = () => resolve();
+      utter.onerror = () => resolve();
+      window.speechSynthesis.speak(utter);
+    } catch {
+      resolve();
+    }
+  });
+}
+
 const prefetchedUrls = new Set<string>();
 
 /** Quietly warm the Service Worker cache for a unit's phonemes, words, and story sentences. */

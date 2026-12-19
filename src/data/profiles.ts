@@ -24,6 +24,7 @@ export const DAILY_READING_GOAL = 3;
 export interface ProfileStreak {
   streakDays: number;
   lastReadDate: string | null;
+  activeDates?: string[];
 }
 
 export interface DailyGoalProgress {
@@ -31,9 +32,10 @@ export interface DailyGoalProgress {
   goal: number;
 }
 
-interface StoredDailyEntry {
+export interface StoredDailyEntry {
   todayCount: number;
   todayDate: string | null;
+  todayActivityIds?: string[];
 }
 
 export interface ProfilesStore {
@@ -95,6 +97,27 @@ export function getProgressStorageKey(profileId: string): string {
     : `phonics_adventure_progress_${profileId}`;
 }
 
+export function getRazMasteredStorageKey(profileId: string): string {
+  return profileId === 'default'
+    ? 'phonics_raz_mastered_v1'
+    : `phonics_raz_mastered_${profileId}`;
+}
+
+export function getRazCustomStorageKey(profileId: string): string {
+  return profileId === 'default'
+    ? 'phonics_raz_custom_words_v1'
+    : `phonics_raz_custom_words_${profileId}`;
+}
+
+export function getRazMetaStorageKey(profileId: string): string {
+  return profileId === 'default'
+    ? 'phonics_raz_meta_v1'
+    : `phonics_raz_meta_${profileId}`;
+}
+
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+const MAX_ACTIVE_DATES = 400;
+
 function formatLocalDate(date: Date): string {
   const y = date.getFullYear();
   const m = String(date.getMonth() + 1).padStart(2, '0');
@@ -105,6 +128,66 @@ function formatLocalDate(date: Date): string {
 function getYesterdayLocalDate(date: Date): string {
   const prev = new Date(date.getFullYear(), date.getMonth(), date.getDate() - 1);
   return formatLocalDate(prev);
+}
+
+function shiftDateStr(dateStr: string, deltaDays: number): string {
+  const [y, m, d] = dateStr.split('-').map(Number);
+  const dt = new Date(y, m - 1, d + deltaDays);
+  return formatLocalDate(dt);
+}
+
+export function reconstructDatesFromLegacyStreak(
+  streakDays: number,
+  lastReadDate: string | null
+): string[] {
+  if (!lastReadDate || !DATE_RE.test(lastReadDate) || streakDays <= 0) return [];
+  const count = Math.min(Math.floor(streakDays), MAX_ACTIVE_DATES);
+  const dates: string[] = [];
+  for (let i = count - 1; i >= 0; i--) {
+    dates.push(shiftDateStr(lastReadDate, -i));
+  }
+  return dates;
+}
+
+export function sanitizeActiveDates(raw: unknown): string[] {
+  if (!Array.isArray(raw)) return [];
+  const unique = Array.from(
+    new Set(raw.filter((d): d is string => typeof d === 'string' && DATE_RE.test(d)))
+  ).sort();
+  return unique.slice(-MAX_ACTIVE_DATES);
+}
+
+export function computeStreakFromDates(
+  activeDates: string[],
+  now: Date = new Date()
+): ProfileStreak {
+  const sorted = sanitizeActiveDates(activeDates);
+  if (sorted.length === 0) {
+    return { streakDays: 0, lastReadDate: null, activeDates: [] };
+  }
+  const dateSet = new Set(sorted);
+  const lastReadDate = sorted[sorted.length - 1];
+  const today = formatLocalDate(now);
+  const yesterday = getYesterdayLocalDate(now);
+
+  let anchor: string | null = null;
+  if (dateSet.has(today)) {
+    anchor = today;
+  } else if (dateSet.has(yesterday)) {
+    anchor = yesterday;
+  }
+
+  if (!anchor) {
+    return { streakDays: 0, lastReadDate, activeDates: sorted };
+  }
+
+  let streakDays = 0;
+  let cursor = anchor;
+  while (dateSet.has(cursor)) {
+    streakDays += 1;
+    cursor = shiftDateStr(cursor, -1);
+  }
+  return { streakDays, lastReadDate, activeDates: sorted };
 }
 
 function loadStreaksMap(): Record<string, ProfileStreak> {
@@ -121,10 +204,15 @@ function loadStreaksMap(): Record<string, ProfileStreak> {
           ? Math.floor(rec.streakDays)
           : 0;
         const lastReadDate =
-          typeof rec.lastReadDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(rec.lastReadDate)
+          typeof rec.lastReadDate === 'string' && DATE_RE.test(rec.lastReadDate)
             ? rec.lastReadDate
             : null;
-        clean[id] = { streakDays: days, lastReadDate };
+        const storedDates = sanitizeActiveDates(rec.activeDates);
+        const activeDates =
+          storedDates.length > 0
+            ? storedDates
+            : reconstructDatesFromLegacyStreak(days, lastReadDate);
+        clean[id] = { streakDays: days, lastReadDate, activeDates };
       }
     }
     return clean;
@@ -144,15 +232,14 @@ function saveStreaksMap(map: Record<string, ProfileStreak>) {
 export function getProfileStreak(profileId: string, now: Date = new Date()): ProfileStreak {
   const map = loadStreaksMap();
   const entry = map[profileId];
-  if (!entry || !entry.lastReadDate || entry.streakDays <= 0) {
-    return { streakDays: 0, lastReadDate: entry?.lastReadDate ?? null };
+  if (!entry) {
+    return { streakDays: 0, lastReadDate: null, activeDates: [] };
   }
-  const today = formatLocalDate(now);
-  const yesterday = getYesterdayLocalDate(now);
-  if (entry.lastReadDate === today || entry.lastReadDate === yesterday) {
-    return entry;
-  }
-  return { streakDays: 0, lastReadDate: entry.lastReadDate };
+  const activeDates =
+    entry.activeDates && entry.activeDates.length > 0
+      ? entry.activeDates
+      : reconstructDatesFromLegacyStreak(entry.streakDays, entry.lastReadDate);
+  return computeStreakFromDates(activeDates, now);
 }
 
 function loadDailyGoalMap(): Record<string, StoredDailyEntry> {
@@ -170,10 +257,17 @@ function loadDailyGoalMap(): Record<string, StoredDailyEntry> {
             ? Math.floor(rec.todayCount)
             : 0;
         const todayDate =
-          typeof rec.todayDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(rec.todayDate)
+          typeof rec.todayDate === 'string' && DATE_RE.test(rec.todayDate)
             ? rec.todayDate
             : null;
-        clean[id] = { todayCount: count, todayDate };
+        const todayActivityIds = Array.isArray(rec.todayActivityIds)
+          ? Array.from(new Set(rec.todayActivityIds.filter((x): x is string => typeof x === 'string' && x.length > 0)))
+          : [];
+        clean[id] = {
+          todayCount: Math.max(count, todayActivityIds.length),
+          todayDate,
+          todayActivityIds,
+        };
       }
     }
     return clean;
@@ -197,32 +291,56 @@ export function getDailyGoalProgress(profileId: string, now: Date = new Date()):
   if (!entry || entry.todayDate !== today) {
     return { todayCount: 0, goal: DAILY_READING_GOAL };
   }
-  return { todayCount: entry.todayCount, goal: DAILY_READING_GOAL };
+  return {
+    todayCount: Math.max(entry.todayCount, entry.todayActivityIds?.length ?? 0),
+    goal: DAILY_READING_GOAL,
+  };
 }
 
-export function recordReadingActivity(profileId: string, now: Date = new Date()): ProfileStreak {
+export function recordReadingActivity(
+  profileId: string,
+  nowOrActivityId: Date | string = new Date(),
+  maybeNow?: Date
+): ProfileStreak {
+  const activityId = typeof nowOrActivityId === 'string' ? nowOrActivityId : undefined;
+  const now = nowOrActivityId instanceof Date ? nowOrActivityId : (maybeNow ?? new Date());
+
   const map = loadStreaksMap();
   const prev = map[profileId];
   const today = formatLocalDate(now);
-  const yesterday = getYesterdayLocalDate(now);
-
-  let next: ProfileStreak;
-  if (prev?.lastReadDate === today) {
-    next = { streakDays: Math.max(1, prev.streakDays), lastReadDate: today };
-  } else if (prev?.lastReadDate === yesterday) {
-    next = { streakDays: Math.max(1, prev.streakDays) + 1, lastReadDate: today };
-  } else {
-    next = { streakDays: 1, lastReadDate: today };
-  }
+  const prevDates =
+    prev?.activeDates && prev.activeDates.length > 0
+      ? prev.activeDates
+      : reconstructDatesFromLegacyStreak(prev?.streakDays ?? 0, prev?.lastReadDate ?? null);
+  const mergedDates = sanitizeActiveDates([...prevDates, today]);
+  const next = computeStreakFromDates(mergedDates, now);
 
   map[profileId] = next;
   saveStreaksMap(map);
 
-  // Also increment today's daily reading goal progress
+  // Update today's daily reading goal progress (deduplicated per activityId on the same day!)
   const dailyMap = loadDailyGoalMap();
   const prevDaily = dailyMap[profileId];
-  const nextCount = prevDaily?.todayDate === today ? prevDaily.todayCount + 1 : 1;
-  dailyMap[profileId] = { todayCount: nextCount, todayDate: today };
+  const isSameDay = prevDaily?.todayDate === today;
+  const prevIds = isSameDay ? (prevDaily.todayActivityIds ?? []) : [];
+  const prevCount = isSameDay ? prevDaily.todayCount : 0;
+
+  let nextIds = prevIds;
+  let nextCount = prevCount;
+  if (activityId) {
+    if (!prevIds.includes(activityId)) {
+      nextIds = [...prevIds, activityId];
+      nextCount = Math.max(prevCount + 1, nextIds.length);
+    }
+  } else {
+    nextCount = prevCount + 1;
+  }
+
+  dailyMap[profileId] = {
+    todayCount: nextCount,
+    todayDate: today,
+    todayActivityIds: nextIds,
+  };
   saveDailyGoalMap(dailyMap);
 
   return next;

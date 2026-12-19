@@ -13,6 +13,11 @@ import {
 } from 'lucide-react';
 import { RAZ_DECKS, RazLevel, getRazSoundTiles } from '../data/razWords';
 import {
+  getRazMasteredStorageKey,
+  getRazCustomStorageKey,
+  getRazMetaStorageKey,
+} from '../data/profiles';
+import {
   playWord,
   playPhoneme,
   playPopSfx,
@@ -22,11 +27,9 @@ import {
 } from '../utils/audio';
 
 interface Props {
+  profileId?: string;
   onClose: () => void;
 }
-
-const MASTERED_KEY = 'phonics_raz_mastered_v1';
-const CUSTOM_KEY = 'phonics_raz_custom_words_v1';
 
 function loadSet(key: string): string[] {
   try {
@@ -49,10 +52,41 @@ function saveList(key: string, list: string[]) {
   }
 }
 
-export const RazCompanionModal: React.FC<Props> = ({ onClose }) => {
+function recordRazMetaMutation(
+  metaKey: string,
+  bucket: 'mastered' | 'custom',
+  words: string[],
+  present: boolean
+) {
+  try {
+    const raw = localStorage.getItem(metaKey);
+    const parsed = raw ? JSON.parse(raw) : {};
+    const next =
+      parsed && typeof parsed === 'object' && !Array.isArray(parsed)
+        ? { ...parsed }
+        : {};
+    const prevBucket =
+      next[bucket] && typeof next[bucket] === 'object' && !Array.isArray(next[bucket])
+        ? { ...next[bucket] }
+        : {};
+    const now = Date.now();
+    for (const w of words) {
+      prevBucket[w] = { present, updatedAt: now };
+    }
+    next[bucket] = prevBucket;
+    localStorage.setItem(metaKey, JSON.stringify(next));
+  } catch {
+    // ignore
+  }
+}
+
+export const RazCompanionModal: React.FC<Props> = ({ profileId = 'default', onClose }) => {
+  const masteredKey = getRazMasteredStorageKey(profileId);
+  const customKey = getRazCustomStorageKey(profileId);
+  const metaKey = getRazMetaStorageKey(profileId);
   const [tab, setTab] = useState<'decks' | 'custom'>('decks');
   const [level, setLevel] = useState<RazLevel>('A');
-  const [mastered, setMastered] = useState<string[]>(() => loadSet(MASTERED_KEY));
+  const [mastered, setMastered] = useState<string[]>(() => loadSet(masteredKey));
 
   // Quick Quiz state for RAZ Decks
   const [quizActive, setQuizActive] = useState(false);
@@ -85,7 +119,7 @@ export const RazCompanionModal: React.FC<Props> = ({ onClose }) => {
 
   // Custom RAZ Words state
   const [customWords, setCustomWords] = useState<string[]>(() => {
-    const saved = loadSet(CUSTOM_KEY);
+    const saved = loadSet(customKey);
     return saved.length > 0 ? saved : ['jump', 'play', 'look', 'come'];
   });
   const [newWordInput, setNewWordInput] = useState('');
@@ -104,12 +138,14 @@ export const RazCompanionModal: React.FC<Props> = ({ onClose }) => {
 
   const toggleMastered = (word: string) => {
     const key = word.toLowerCase();
-    const next = mastered.includes(key)
+    const wasMastered = mastered.includes(key);
+    const next = wasMastered
       ? mastered.filter((w) => w !== key)
       : [...mastered, key];
     setMastered(next);
-    saveList(MASTERED_KEY, next);
-    if (!mastered.includes(key)) playSuccessSfx();
+    saveList(masteredKey, next);
+    recordRazMetaMutation(metaKey, 'mastered', [key], !wasMastered);
+    if (!wasMastered) playSuccessSfx();
   };
 
   const pickNextQuizWord = (words: string[], exclude?: string | null) => {
@@ -165,7 +201,8 @@ export const RazCompanionModal: React.FC<Props> = ({ onClose }) => {
     if (parsed.length === 0) return;
     const next = Array.from(new Set([...parsed, ...customWords])).slice(0, 16);
     setCustomWords(next);
-    saveList(CUSTOM_KEY, next);
+    saveList(customKey, next);
+    recordRazMetaMutation(metaKey, 'custom', parsed, true);
     setNewWordInput('');
     setActiveCustom(parsed[0]);
     setFilledIdx(0);
@@ -175,7 +212,8 @@ export const RazCompanionModal: React.FC<Props> = ({ onClose }) => {
   const handleRemoveCustom = (w: string) => {
     const next = customWords.filter((x) => x !== w);
     setCustomWords(next);
-    saveList(CUSTOM_KEY, next);
+    saveList(customKey, next);
+    recordRazMetaMutation(metaKey, 'custom', [w], false);
     if (activeCustom === w) setActiveCustom(null);
   };
 
