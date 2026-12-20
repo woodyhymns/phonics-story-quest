@@ -23,4 +23,8 @@ export const MEADOW_ACCESSORIES: MeadowAccessory[] = [
   { id: 'acc-reef-crown', unitId: 'unit-14', name: 'Coral Crown', color: '#4C9B8A', icon: 'crown' },
   { id: 'acc-venice-hat', unitId: 'unit-15', name: 'Venice Ribbon', color: '#D97757', icon: 'hat' },
   { id: 'acc-panda-charm', unitId: 'unit-16', name: 'Bamboo Charm', color: '#6B9B7B', icon: 'heart' },
+  { id: 'acc-arctic-star', unitId: 'unit-17', name: 'Arctic Snowflake', color: '#6395B8', icon: 'star' },
+  { id: 'acc-whale-compass', unitId: 'unit-18', name: 'Ocean Compass', color: '#446D8A', icon: 'compass' },
+  { id: 'acc-paris-beret', unitId: 'unit-19', name: 'Paris Beret', color: '#C96B84', icon: 'hat' },
+  { id: 'acc-andes-ribbon', unitId: 'unit-20', name: 'Andes Rainbow', color: '#D97757', icon: 'bow' },
 ];

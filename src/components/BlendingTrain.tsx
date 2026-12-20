@@ -17,7 +17,7 @@ interface Props {
   onSkip?: () => void;
 }
 
-const VOWEL_GRAPHEMES = new Set(['a', 'e', 'i', 'o', 'u', 'ee', 'oo', 'ar', 'or']);
+const VOWEL_GRAPHEMES = new Set(['a', 'e', 'i', 'o', 'u', 'ee', 'ea', 'oo', 'ar', 'or', 'er', 'ir', 'ur', 'ai', 'ay', 'oa', 'ow', 'oi', 'oy', 'igh', 'ou', 'aw', 'au', 'ew', 'ue']);
 
 export const BlendingTrain: React.FC<Props> = ({ unit, onComplete, onSkip }) => {
   const [wordIdx, setWordIdx] = useState(0);

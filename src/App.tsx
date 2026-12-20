@@ -81,6 +81,10 @@ const UNIT_ACCENTS: Record<string, { badge: string; btn: string }> = {
   'unit-14': { badge: 'bg-[#4C9B8A]', btn: 'bg-[#4C9B8A]' },
   'unit-15': { badge: 'bg-[#C96F4B]', btn: 'bg-[#C96F4B]' },
   'unit-16': { badge: 'bg-[#5A8B68]', btn: 'bg-[#5A8B68]' },
+  'unit-17': { badge: 'bg-[#5E93B2]', btn: 'bg-[#5E93B2]' },
+  'unit-18': { badge: 'bg-[#3D7A9E]', btn: 'bg-[#3D7A9E]' },
+  'unit-19': { badge: 'bg-[#C56E85]', btn: 'bg-[#C56E85]' },
+  'unit-20': { badge: 'bg-[#C97648]', btn: 'bg-[#C97648]' },
 };
 
 function loadProgress(profileId: string): ProgressState {
@@ -644,7 +648,7 @@ export function App() {
             <div className="text-center space-y-1.5">
               <div className="inline-flex items-center gap-2 bg-[#FFFDF9] px-4 py-1.5 rounded-full border border-[#EAE0D0] text-[#8A7B6E] font-display font-semibold text-sm">
                 <Sparkles className="w-4 h-4 text-[#E6A93B]" />
-                16 Illustrated Storybooks · Phonics, Science &amp; World Culture
+                20 Illustrated Storybooks · Phonics, Science &amp; World Culture
               </div>
               <h2 className="text-3xl sm:text-4xl font-display font-bold text-[#3D322A]">
                 {activeProfile.name !== 'Reader'
@@ -671,6 +675,10 @@ export function App() {
               {
                 label: 'Shelf 4 · Around the World · Culture & Geography',
                 units: UNITS.filter((u) => ['unit-11', 'unit-12', 'unit-15', 'unit-16'].includes(u.id)),
+              },
+              {
+                label: 'Shelf 5 · Curious Explorers (RAZ H/I Bridge)',
+                units: UNITS.filter((u) => ['unit-17', 'unit-18', 'unit-19', 'unit-20'].includes(u.id)),
               },
             ].map((shelf, shelfIdx) => (
               <div key={shelfIdx} className="space-y-2.5">

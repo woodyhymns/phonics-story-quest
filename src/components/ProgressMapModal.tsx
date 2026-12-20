@@ -17,6 +17,7 @@ const TIERS = [
   { title: '2. Growing Readers (Digraphs to Bossy R)', ids: ['unit-5', 'unit-6', 'unit-7', 'unit-8'] },
   { title: '3. Science & Nature Explorers', ids: ['unit-9', 'unit-10', 'unit-13', 'unit-14'] },
   { title: '4. Around the World · Culture & Geography', ids: ['unit-11', 'unit-12', 'unit-15', 'unit-16'] },
+  { title: '5. Curious Explorers (RAZ H/I Bridge)', ids: ['unit-17', 'unit-18', 'unit-19', 'unit-20'] },
 ];
 
 export const ProgressMapModal: React.FC<Props> = ({

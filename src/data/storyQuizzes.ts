@@ -230,4 +230,60 @@ export const STORY_QUIZZES: Record<string, StoryQuizQuestion[]> = {
       answerIdx: 0,
     },
   ],
+  'unit-17': [
+    {
+      id: 'u17_q1',
+      question: 'What helps the polar bear cub grip the slick ice on the hill?',
+      choices: ['Each strong claw', 'A paper lantern', 'A green leaf'],
+      answerIdx: 0,
+    },
+    {
+      id: 'u17_q2',
+      question: 'What warms up the Arctic snow and starts the ice thaw?',
+      choices: ['The warm spring sun', 'A giant whale', 'A music stage'],
+      answerIdx: 0,
+    },
+  ],
+  'unit-18': [
+    {
+      id: 'u18_q1',
+      question: 'What leaves a bright clue in the deep blue ocean water?',
+      choices: ['Silver bubbles', 'Snowflakes', 'Red lanterns'],
+      answerIdx: 0,
+    },
+    {
+      id: 'u18_q2',
+      question: 'Who swims right beside the giant blue whale?',
+      choices: ['Her new baby calf', 'A brown toad', 'A fluffy alpaca'],
+      answerIdx: 0,
+    },
+  ],
+  'unit-19': [
+    {
+      id: 'u19_q1',
+      question: 'What do kids race across the sunny park pond in Paris?',
+      choices: ['Tiny toy boats', 'Polar bears', 'Red kites'],
+      answerIdx: 0,
+    },
+    {
+      id: 'u19_q2',
+      question: 'What huge landmark sparkles gold in Paris at night?',
+      choices: ['The iron tower', 'A coral reef', 'A stone pyramid'],
+      answerIdx: 0,
+    },
+  ],
+  'unit-20': [
+    {
+      id: 'u20_q1',
+      question: 'Which fluffy mountain animal gives soft wool for yarn in Peru?',
+      choices: ['An alpaca', 'A whale', 'A frog'],
+      answerIdx: 0,
+    },
+    {
+      id: 'u20_q2',
+      question: 'What colorful gift sits on the child’s wrist at the end?',
+      choices: ['A rainbow woven band', 'A brass chime', 'A silver shell'],
+      answerIdx: 0,
+    },
+  ],
 };
