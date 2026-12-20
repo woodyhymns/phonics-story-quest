@@ -104,9 +104,11 @@ export const WarmupBubbles: React.FC<Props> = ({ unit, onComplete, onSkip }) => 
     };
   }, [round, speakTarget]);
 
-  const handlePick = (letter: string) => {
+  const handlePick = (picked: PhonemeInfo) => {
     if (popped) return;
-    if (letter === target.letter) {
+    const targetSound = target.soundKey ?? target.letter;
+    const pickedSound = picked.soundKey ?? picked.letter;
+    if (picked.letter === target.letter || pickedSound === targetSound) {
       playPopSfx();
       scheduleTimer(() => playSuccessSfx(), 120);
       setPopped(true);
@@ -122,9 +124,13 @@ export const WarmupBubbles: React.FC<Props> = ({ unit, onComplete, onSkip }) => 
       }, 900);
     } else {
       playGentleTryAgainSfx();
-      setWrongLetter(letter);
-      setMisses((m) => m + 1);
+      setWrongLetter(picked.letter);
+      const nextMisses = misses + 1;
+      setMisses(nextMisses);
       scheduleTimer(() => setWrongLetter(null), 450);
+      if (nextMisses >= 2) {
+        scheduleTimer(() => speakTarget(), 520);
+      }
     }
   };
 
@@ -175,15 +181,17 @@ export const WarmupBubbles: React.FC<Props> = ({ unit, onComplete, onSkip }) => 
       <div className="grid grid-cols-3 gap-4 sm:gap-7 my-3 sm:my-6 w-full max-w-2xl">
         {displayBubbles.map((p, idx) => {
           const isTarget = p.letter === target.letter;
+          const isSameSoundTarget =
+            isTarget || (p.soundKey ?? p.letter) === (target.soundKey ?? target.letter);
           const isHinted = misses >= 2 && isTarget;
           const isWrong = wrongLetter === p.letter;
-          const isPoppedTarget = popped && isTarget;
+          const isPoppedTarget = popped && isSameSoundTarget;
 
           return (
             <button
               key={p.letter}
               data-bubble-target={isTarget ? 'true' : 'false'}
-              onClick={() => handlePick(p.letter)}
+              onClick={() => handlePick(p)}
               style={{ animationDelay: `${idx * 0.25}s` }}
               className={`relative aspect-square max-h-24 sm:max-h-32 md:max-h-36 mx-auto w-full max-w-24 sm:max-w-32 md:max-w-36 rounded-full border-4 text-[#FFFDF9] font-literacy font-bold flex flex-col items-center justify-center cursor-pointer transition-transform active:scale-90 wood-btn ${
                 BUBBLE_COLORS[idx % BUBBLE_COLORS.length]

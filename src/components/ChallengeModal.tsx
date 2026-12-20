@@ -1,5 +1,6 @@
 import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { X, Volume2, Sparkles, CheckCircle2, Layers, BookOpenCheck, Music2, RotateCcw } from 'lucide-react';
+import { deterministicShuffle } from '../data/phonicsHelpers';
 import {
   playWord,
   playSuccessSfx,
@@ -221,8 +222,9 @@ export const ChallengeModal: React.FC<Props> = ({ onClose }) => {
   };
 
   const deck = SORT_DECKS[deckIdx];
-  const sortDone = sortIdx >= deck.items.length;
-  const currentSortItem = !sortDone ? deck.items[sortIdx] : null;
+  const shuffledSortItems = deterministicShuffle(deck.items, `sort:${deck.id}`);
+  const sortDone = sortIdx >= shuffledSortItems.length;
+  const currentSortItem = !sortDone ? shuffledSortItems[sortIdx] : null;
 
   const resetSort = (nextDeckIdx = deckIdx) => {
     cancelTurn();
@@ -242,7 +244,7 @@ export const ChallengeModal: React.FC<Props> = ({ onClose }) => {
       setWrongBucket(null);
       const next = sortIdx + 1;
       setSortIdx(next);
-      playAnswer(currentSortItem.word, next === deck.items.length);
+      playAnswer(currentSortItem.word, next === shuffledSortItems.length);
     } else {
       playGentleTryAgainSfx();
       setWrongBucket(bucket);
@@ -252,7 +254,16 @@ export const ChallengeModal: React.FC<Props> = ({ onClose }) => {
 
   const rounds = game === 'rhyme' ? RHYME_ITEMS : CLOZE_ITEMS;
   const roundIndex = game === 'sort' ? 0 : completed[game] - Number(solved);
-  const round = rounds[roundIndex];
+  const rawRound = rounds[roundIndex];
+  const round = rawRound
+    ? {
+        ...rawRound,
+        choices: deterministicShuffle(
+          rawRound.choices,
+          `${game}:${'id' in rawRound ? rawRound.id : rawRound.target}`
+        ),
+      }
+    : undefined;
 
   const handlePick = (word: string) => {
     if (game === 'sort' || !round || solved) return;

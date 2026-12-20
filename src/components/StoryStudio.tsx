@@ -417,10 +417,18 @@ export const StoryStudio: React.FC<Props> = ({ unit, onFinish }) => {
                 <div className="w-full border-t-2 border-[#B8D0DF]" />
               </div>
 
-              {/* Optional Faint Traceable Guide Text */}
+              {/* Optional Faint Traceable Guide Text (auto-scales to stay on 1 baseline inside ruled lines) */}
               {showTraceGuide && (
                 <div className="pointer-events-none absolute inset-0 flex items-center justify-center px-6">
-                  <span className="font-literacy font-bold text-4xl sm:text-5xl text-[#3D322A]/16 tracking-wide text-center leading-tight">
+                  <span
+                    className={`font-literacy font-bold text-[#3D322A]/16 tracking-wide text-center leading-none whitespace-nowrap ${
+                      page.sentence.length > 40
+                        ? 'text-xl sm:text-2xl md:text-3xl'
+                        : page.sentence.length > 30
+                        ? 'text-2xl sm:text-3xl md:text-4xl'
+                        : 'text-3xl sm:text-4xl md:text-5xl'
+                    }`}
+                  >
                     {page.sentence}
                   </span>
                 </div>

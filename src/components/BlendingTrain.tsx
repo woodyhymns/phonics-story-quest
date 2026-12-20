@@ -1,6 +1,7 @@
 import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { Volume2, Sparkles, CheckCircle2, ArrowRight, MoveRight, SlidersHorizontal } from 'lucide-react';
 import { PhonicsUnit, PhonicsWord } from '../data/units';
+import { VOWEL_GRAPHEMES, splitSilentPrefix } from '../data/phonicsHelpers';
 import { Illustration } from './Illustrations';
 import {
   playPhoneme,
@@ -16,8 +17,6 @@ interface Props {
   onComplete: () => void;
   onSkip?: () => void;
 }
-
-const VOWEL_GRAPHEMES = new Set(['a', 'e', 'i', 'o', 'u', 'ee', 'ea', 'oo', 'ar', 'or', 'er', 'ir', 'ur', 'ai', 'ay', 'oa', 'ow', 'oi', 'oy', 'igh', 'ou', 'aw', 'au', 'ew', 'ue']);
 
 export const BlendingTrain: React.FC<Props> = ({ unit, onComplete, onSkip }) => {
   const [wordIdx, setWordIdx] = useState(0);
@@ -206,8 +205,22 @@ export const BlendingTrain: React.FC<Props> = ({ unit, onComplete, onSkip }) => 
                   changedFromPrev ? 'animate-pop' : ''
                 }`}
               >
-                <span>{letter}</span>
-                {isSilent ? (
+                <span>
+                  {(() => {
+                    const silentSplit = splitSilentPrefix(letter);
+                    return silentSplit ? (
+                      <>
+                        <span className="opacity-45 underline decoration-dotted decoration-2 underline-offset-4">
+                          {silentSplit.silent}
+                        </span>
+                        <span>{silentSplit.spoken}</span>
+                      </>
+                    ) : (
+                      letter
+                    );
+                  })()}
+                </span>
+                {isSilent || splitSilentPrefix(letter) ? (
                   <Sparkles className="w-3.5 h-3.5 text-[#F5DCA8] mt-0.5" />
                 ) : (
                   <span className="w-2.5 h-2.5 rounded-full bg-white/70 mt-1" />

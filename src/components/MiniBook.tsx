@@ -20,6 +20,7 @@ import {
   CheckCircle2,
 } from 'lucide-react';
 import { PhonicsUnit, StoryToken } from '../data/units';
+import { VOWEL_GRAPHEMES, deterministicShuffle } from '../data/phonicsHelpers';
 import { STORY_QUIZZES } from '../data/storyQuizzes';
 import { MEADOW_ACCESSORIES } from '../data/accessories';
 import { AccessoryIcon } from './StickerAlbum';
@@ -41,7 +42,6 @@ import {
 } from '../utils/audio';
 
 const TIMINGS = timingsData as unknown as Record<string, [number, number][]>;
-const VOWEL_GRAPHEMES = new Set(['a', 'e', 'i', 'o', 'u', 'ee', 'oo', 'ar', 'or', 'ai', 'ay', 'oa', 'ow', 'er', 'ir', 'ur']);
 
 interface Props {
   unit: PhonicsUnit;
@@ -199,28 +199,31 @@ export const MiniBook: React.FC<Props> = ({
       heartIntroRef.current = true;
       playPrompt('heart_intro', 'Meet the heart words! Tap each card to listen.');
     }
-    if (phase === 'book' && !bookIntroRef.current) {
-      bookIntroRef.current = true;
-      if (readMode === 'readToMe') {
-        playPrompt('book_intro', 'Time to read your book! Tap any word for help.');
-      }
-    }
-  }, [phase, readMode]);
+  }, [phase]);
 
-  // In "Read to Me" mode, auto-narrate each page with karaoke word sync; in "Read by Myself", stay quiet so she reads independently!
+  // In "Read to Me" mode, auto-narrate each page with karaoke word sync (awaiting book_intro on first open so it never gets cut off!).
   useEffect(() => {
     if (phase !== 'book' || readMode !== 'readToMe') return;
     let cancelled = false;
-    const timer = window.setTimeout(() => {
-      if (!cancelled) {
-        playSentenceWithSync(page.id, page.sentence, TIMINGS[page.id], (idx) => {
-          if (!cancelled) setActiveTokenIdx(idx);
-        });
+    let timer: number | null = null;
+    const run = async () => {
+      if (!bookIntroRef.current) {
+        bookIntroRef.current = true;
+        await playPrompt('book_intro', 'Time to read your book! Tap any word for help.');
+        if (cancelled) return;
       }
-    }, 350);
+      timer = window.setTimeout(() => {
+        if (!cancelled) {
+          playSentenceWithSync(page.id, page.sentence, TIMINGS[page.id], (idx) => {
+            if (!cancelled) setActiveTokenIdx(idx);
+          });
+        }
+      }, 300);
+    };
+    void run();
     return () => {
       cancelled = true;
-      window.clearTimeout(timer);
+      if (timer !== null) window.clearTimeout(timer);
     };
   }, [phase, pageIdx, page, readMode]);
 
@@ -623,14 +626,17 @@ export const MiniBook: React.FC<Props> = ({
           </div>
 
           <div className="grid grid-cols-1 gap-3">
-            {q.choices.map((choice, cIdx) => {
-              const isCorrect = quizCorrectIdx === cIdx;
-              const isWrong = quizWrongIdx === cIdx;
+            {deterministicShuffle(
+              q.choices.map((choice, origIdx) => ({ choice, origIdx })),
+              `quiz:${unit.id}:${q.id}`
+            ).map(({ choice, origIdx }, displayIdx) => {
+              const isCorrect = quizCorrectIdx === origIdx;
+              const isWrong = quizWrongIdx === origIdx;
               return (
                 <div key={choice} className="flex items-stretch gap-2.5">
                   <button
                     type="button"
-                    aria-label={`Listen to option ${cIdx + 1}`}
+                    aria-label={`Listen to option ${displayIdx + 1}`}
                     onClick={() => speakQuizChoice(choice)}
                     className="wood-btn shrink-0 w-14 rounded-2xl bg-[#EBF3F8] hover:bg-[#DCEAF4] border-2 border-[#C7DCEB] text-[#446D8A] flex items-center justify-center cursor-pointer"
                     title="Listen to this choice"
@@ -639,7 +645,7 @@ export const MiniBook: React.FC<Props> = ({
                   </button>
                   <button
                     type="button"
-                    onClick={() => handleAnswerQuiz(cIdx)}
+                    onClick={() => handleAnswerQuiz(origIdx)}
                     className={`wood-btn flex-1 py-4 px-5 rounded-2xl border-2 font-display font-bold text-lg sm:text-xl flex items-center justify-center gap-2 cursor-pointer transition-all ${
                       isCorrect
                         ? 'bg-[#6B9B7B] border-[#598769] text-white scale-102'
@@ -859,13 +865,13 @@ export const MiniBook: React.FC<Props> = ({
         </div>
       </div>
 
-      {/* Open Two-Page Hardcover Spread (activates at md:768px so phone landscape 844x390 also gets side-by-side!) */}
+      {/* Open Two-Page Hardcover Spread on landscape tablets & desktops; top-to-bottom on portrait tablets */}
       <div
         key={page.id}
-        className="w-full flex-1 storybook-card rounded-[2rem] p-3.5 sm:p-5 grid grid-cols-1 md:grid-cols-2 gap-4 md:gap-6 items-center relative animate-page-turn"
+        className="w-full flex-1 storybook-card rounded-[2rem] p-3.5 sm:p-5 grid grid-cols-1 lg:grid-cols-2 gap-4 lg:gap-6 items-center relative animate-page-turn"
       >
-        {/* Subtle center book crease on landscape tablets & phones */}
-        <div className="hidden md:block absolute top-6 bottom-6 left-1/2 -translate-x-1/2 w-px bg-gradient-to-b from-transparent via-[#E0D2BC] to-transparent" />
+        {/* Subtle center book crease on landscape tablets & desktops */}
+        <div className="hidden lg:block absolute top-6 bottom-6 left-1/2 -translate-x-1/2 w-px bg-gradient-to-b from-transparent via-[#E0D2BC] to-transparent" />
 
         {/* Left Page: Full Gouache Illustration Plate */}
         <div className="w-full flex flex-col items-center justify-center">
@@ -961,7 +967,11 @@ export const MiniBook: React.FC<Props> = ({
                         <span
                           key={ci}
                           className={`w-1.5 h-1.5 rounded-full ${
-                            ['a', 'e', 'i', 'o', 'u'].includes(ch) ? 'bg-[#D87A88]' : 'bg-[#6395B8]'
+                            token.soundKeys?.[ci] === 'silent'
+                              ? 'bg-[#9B82B8]'
+                              : VOWEL_GRAPHEMES.has(ch.toLowerCase())
+                              ? 'bg-[#D87A88]'
+                              : 'bg-[#6395B8]'
                           }`}
                         />
                       ))}

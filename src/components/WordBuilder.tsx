@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { Volume2, Sparkles, ArrowRight, RotateCcw, Grid2X2, CheckCircle2 } from 'lucide-react';
 import { PhonicsUnit, PhonicsWord } from '../data/units';
+import { VOWEL_GRAPHEMES, splitSilentPrefix } from '../data/phonicsHelpers';
 import { Illustration } from './Illustrations';
 import {
   playPhoneme,
@@ -18,10 +19,14 @@ interface Props {
   onSkip?: () => void;
 }
 
-const VOWEL_GRAPHEMES = new Set(['a', 'e', 'i', 'o', 'u', 'ee', 'ea', 'oo', 'ar', 'or', 'er', 'ir', 'ur', 'ai', 'ay', 'oa', 'ow', 'oi', 'oy', 'igh', 'ou', 'aw', 'au', 'ew', 'ue']);
-
 export const WordBuilder: React.FC<Props> = ({ unit, onComplete, onSkip }) => {
-  const challengeWords = useMemo(() => unit.words.slice(0, 4), [unit.words]);
+  // Cover BOTH halves of a 6-word unit (e.g. kn + wr, ue + ew, ce + ge, ai + ay)
+  const challengeWords = useMemo(() => {
+    if (unit.words.length >= 6) {
+      return [unit.words[0], unit.words[1], unit.words[4], unit.words[5]];
+    }
+    return unit.words.slice(0, 4);
+  }, [unit.words]);
 
   const [idx, setIdx] = useState(0);
   const current: PhonicsWord = challengeWords[idx];
@@ -55,9 +60,17 @@ export const WordBuilder: React.FC<Props> = ({ unit, onComplete, onSkip }) => {
 
   const tiles = useMemo(() => {
     const needed = [...current.letters];
+    const wordSoundKeys = new Set(
+      current.letters.map((l, i) => current.soundKeys?.[i] ?? l)
+    );
     const pool = unit.phonemes
-      .map((p) => p.letter)
-      .filter((l) => !needed.includes(l) && !l.includes('_'));
+      .filter((p) => {
+        if (needed.includes(p.letter) || p.letter.includes('_')) return false;
+        const pSound = p.soundKey ?? p.letter;
+        // Avoid adding a distractor with the exact same sound as a letter in this word (e.g. 'ce' in 'city')
+        return !wordSoundKeys.has(pSound);
+      })
+      .map((p) => p.letter);
     const extras = pool.slice(0, 2);
     const combined = [...needed, ...extras];
     return combined
@@ -133,8 +146,13 @@ export const WordBuilder: React.FC<Props> = ({ unit, onComplete, onSkip }) => {
     } else {
       playGentleTryAgainSfx();
       setWrongTile(tileId);
-      setSlotMisses((m) => m + 1);
+      const nextMisses = slotMisses + 1;
+      setSlotMisses(nextMisses);
       scheduleTimer(() => setWrongTile(null), 420);
+      if (nextMisses >= 2) {
+        const expectedSound = current.soundKeys?.[nextSlot] ?? expected;
+        scheduleTimer(() => playPhoneme(expectedSound), 500);
+      }
     }
   };
 
@@ -222,7 +240,23 @@ export const WordBuilder: React.FC<Props> = ({ unit, onComplete, onSkip }) => {
                       : 'bg-[#FFFDF9]/80 border-dashed border-[#D6C9B6] text-[#D6C9B6]'
                   } ${isListening ? 'ring-4 ring-[#E6A93B] scale-108' : ''} ${solved ? 'ring-4 ring-[#6B9B7B]' : ''}`}
                 >
-                  <span>{char ?? ''}</span>
+                  <span>
+                    {char
+                      ? (() => {
+                          const silentSplit = splitSilentPrefix(char);
+                          return silentSplit ? (
+                            <>
+                              <span className="opacity-45 underline decoration-dotted decoration-2 underline-offset-4">
+                                {silentSplit.silent}
+                              </span>
+                              <span>{silentSplit.spoken}</span>
+                            </>
+                          ) : (
+                            char
+                          );
+                        })()
+                      : ''}
+                  </span>
                   {!char && (
                     <span className="w-3 h-3 rounded-full bg-[#D6C9B6]" />
                   )}
@@ -263,7 +297,19 @@ export const WordBuilder: React.FC<Props> = ({ unit, onComplete, onSkip }) => {
                 isHint ? 'animate-hint-glow ring-4 ring-[#E6A93B] scale-110' : ''
               } ${isWrong ? 'animate-shake bg-[#F2D5D9] border-[#D87A88]' : ''}`}
             >
-              {tile.letter}
+              {(() => {
+                const silentSplit = splitSilentPrefix(tile.letter);
+                return silentSplit ? (
+                  <span className="inline-flex items-baseline">
+                    <span className="opacity-45 text-[#886EA6] underline decoration-dotted decoration-2 underline-offset-4">
+                      {silentSplit.silent}
+                    </span>
+                    <span>{silentSplit.spoken}</span>
+                  </span>
+                ) : (
+                  tile.letter
+                );
+              })()}
             </button>
           );
         })}

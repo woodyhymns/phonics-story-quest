@@ -163,7 +163,13 @@ export const StickerAlbum: React.FC<Props> = ({
         {/* Interactive Storybook Meadow Canvas */}
         <div className="rounded-3xl bg-gradient-to-b from-[#EDF5F9] via-[#FAF5EC] to-[#E5F0E3] border-2 border-[#DFD3C0] p-4 sm:p-5">
           <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 sm:gap-4">
-            {UNITS.map((unit) => {
+            {[...UNITS]
+              .sort((a, b) => {
+                const aUnlocked = unlockedStickers.includes(a.stickerId) ? 1 : 0;
+                const bUnlocked = unlockedStickers.includes(b.stickerId) ? 1 : 0;
+                return bUnlocked - aUnlocked;
+              })
+              .map((unit) => {
               const unlocked = unlockedStickers.includes(unit.stickerId);
               const isBouncing = bouncingId === unit.stickerId;
               const equippedId = meadowGear[unit.stickerId];

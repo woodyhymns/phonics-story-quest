@@ -450,7 +450,7 @@ export function App() {
                 <h1 className="font-display font-bold text-base sm:text-xl text-[#3D322A] leading-tight">
                   Phonics Story Quest
                 </h1>
-                <p className="text-xs font-semibold text-[#9A8B7C] hidden sm:block">
+                <p className="text-xs font-semibold text-[#9A8B7C] hidden xl:block">
                   Sound it out · Read your story
                 </p>
               </div>
@@ -541,7 +541,7 @@ export function App() {
               aria-label="Passport"
             >
               <Compass className="w-4 h-4" />
-              <span className="hidden lg:inline">Passport</span>
+              <span className="hidden xl:inline">Passport</span>
             </button>
 
             <button
@@ -579,7 +579,7 @@ export function App() {
               aria-label="Words"
             >
               <BookMarked className="w-4 h-4 text-[#6395B8]" />
-              <span className="hidden md:inline">Words</span>
+              <span className="hidden xl:inline">Words</span>
               {tappedWords.length > 0 && (
                 <span className="bg-[#6395B8] text-white text-[11px] font-bold px-1.5 py-0.5 rounded-full">
                   {tappedWords.length}
@@ -597,7 +597,7 @@ export function App() {
               aria-label="Board"
             >
               <Layers className="w-4 h-4" />
-              <span className="hidden md:inline">Board</span>
+              <span className="hidden xl:inline">Board</span>
             </button>
 
             <div className="flex items-center gap-1 bg-[#FAF0DC] px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-2xl border border-[#EED9B0]">
@@ -625,7 +625,7 @@ export function App() {
               aria-label="Guide"
             >
               <BookHeart className="w-4 h-4 text-[#D97757]" />
-              <span className="hidden lg:inline">Guide</span>
+              <span className="hidden xl:inline">Guide</span>
             </button>
 
             <button
@@ -635,7 +635,7 @@ export function App() {
               aria-label="Feedback"
             >
               <MessageSquareHeart className="w-4 h-4 text-[#6B9B7B]" />
-              <span className="hidden lg:inline">Feedback</span>
+              <span className="hidden xl:inline">Feedback</span>
             </button>
           </div>
         )}

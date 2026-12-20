@@ -90,8 +90,14 @@ describe('Challenge playback and progress', () => {
     expect(sound.playSuccessSfx).not.toHaveBeenCalled();
   });
   it('cancels sort feedback when the next word is previewed',async()=>{
-    click('Short a (cat)');click('cake');await advance(2000);
-    expect(sound.playWord).toHaveBeenLastCalledWith('cake');
+    const shortA=new Set(['cat','hat','mat','rat']);
+    const getPromptBtn=()=>screen.getByText(/Which basket does this word belong in/i).parentElement!.querySelector('button')!;
+    const firstWord=getPromptBtn().textContent!.trim();
+    click(shortA.has(firstWord)?'Short a (cat)':'Long a_e (cake)');
+    const nextBtn=getPromptBtn();
+    const nextWord=nextBtn.textContent!.trim();
+    fireEvent.click(nextBtn);await advance(2000);
+    expect(sound.playWord).toHaveBeenLastCalledWith(nextWord);
     expect(sound.playSuccessSfx).not.toHaveBeenCalled();
   });
   it('cleans up pending sounds and timers on unmount',async()=>{

@@ -1,6 +1,8 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor, act } from '@testing-library/react';
 import { UNITS } from '../data/units';
+import { deterministicShuffle, splitSilentPrefix, VOWEL_GRAPHEMES } from '../data/phonicsHelpers';
+import { STORY_QUIZZES } from '../data/storyQuizzes';
 import { WarmupBubbles } from '../components/WarmupBubbles';
 import { BlendingTrain } from '../components/BlendingTrain';
 import { WordBuilder } from '../components/WordBuilder';
@@ -326,5 +328,32 @@ describe('Core Phonics Interactive Components (UT)', () => {
     expect(graceSaved.stickers).toEqual(['cat']);
     expect(leoSaved.stickers).toEqual(['pig']);
     expect(leoSaved.completedStages).toEqual({ 'unit-2': [0] });
+  });
+
+  it('Child-UX regressions: quiz choices are shuffled off index 0, WordBuilder filters same-sound distractors, and silent prefixes split cleanly', () => {
+    // 1. Story quiz shuffling spreads correct answers across positions 0, 1, and 2
+    const positions = new Set<number>();
+    for (const [unitId, qs] of Object.entries(STORY_QUIZZES)) {
+      for (const q of qs) {
+        const shuffled = deterministicShuffle(
+          q.choices.map((c, origIdx) => ({ c, origIdx })),
+          `quiz:${unitId}:${q.id}`
+        );
+        positions.add(shuffled.findIndex((x) => x.origIdx === q.answerIdx));
+      }
+    }
+    expect(positions.size).toBe(3);
+
+    // 2. Unit 19 WordBuilder ("city") must NOT include conflicting same-sound distractor "ce"
+    const unit19 = UNITS.find((u) => u.id === 'unit-19')!;
+    render(<WordBuilder unit={unit19} onComplete={vi.fn()} />);
+    expect(screen.queryByRole('button', { name: /^ce$/i })).not.toBeInTheDocument();
+
+    // 3. Shared vowel graphemes & silent prefix helper cover Shelf 5 rules
+    expect(VOWEL_GRAPHEMES.has('igh')).toBe(true);
+    expect(VOWEL_GRAPHEMES.has('aw')).toBe(true);
+    expect(VOWEL_GRAPHEMES.has('ue')).toBe(true);
+    expect(splitSilentPrefix('kn')).toEqual({ silent: 'k', spoken: 'n' });
+    expect(splitSilentPrefix('wr')).toEqual({ silent: 'w', spoken: 'r' });
   });
 });
