@@ -27,6 +27,8 @@ const DURATION_BOUNDS = {
   sentences: [0.90, 9.00],
   prompts: [0.60, 8.00],
   quiz: [0.70, 9.00],
+  quiz_choices: [0.22, 6.50],
+  challenge: [0.80, 9.00],
 };
 
 function hasTool(cmd) {

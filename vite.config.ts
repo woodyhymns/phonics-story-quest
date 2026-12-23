@@ -25,6 +25,17 @@ function swCacheVersionPlugin(): Plugin {
 export default defineConfig({
   base: './',
   plugins: [react(), tailwindcss(), swCacheVersionPlugin()],
+  build: {
+    rollupOptions: {
+      output: {
+        manualChunks: {
+          'vendor-react': ['react', 'react-dom'],
+          'vendor-icons': ['lucide-react'],
+          'data-units': ['./src/data/units.ts'],
+        },
+      },
+    },
+  },
   server: {
     host: true,
     port: 5173,

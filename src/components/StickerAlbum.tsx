@@ -201,12 +201,21 @@ export const StickerAlbum: React.FC<Props> = ({
                     </div>
                   )}
 
-                  <div
-                    className={`w-18 h-18 sm:w-20 sm:h-20 rounded-2xl overflow-hidden ${
-                      unlocked ? '' : 'grayscale opacity-35'
-                    }`}
-                  >
-                    <Illustration name={unit.mascot} className="w-full h-full" />
+                  <div className="flex flex-col items-center">
+                    <div
+                      style={unlocked && !isBouncing ? { animationDelay: `${(unit.number % 5) * 0.35}s` } : undefined}
+                      className={`w-18 h-18 sm:w-20 sm:h-20 rounded-2xl overflow-hidden transition-transform ${
+                        unlocked ? 'animate-float' : 'grayscale opacity-35'
+                      }`}
+                    >
+                      <Illustration name={unit.mascot} className="w-full h-full" />
+                    </div>
+                    {unlocked && (
+                      <div
+                        aria-hidden="true"
+                        className="w-12 h-1.5 rounded-full bg-[#3D322A]/12 blur-[1px] mt-1"
+                      />
+                    )}
                   </div>
                   <div className="text-center">
                     <p className="font-display font-bold text-[#3D322A] text-xs sm:text-sm leading-tight">

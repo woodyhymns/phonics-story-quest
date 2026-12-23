@@ -8,6 +8,7 @@ import * as sound from '../utils/audio';
 
 vi.mock('../utils/audio', () => ({
   playWord: vi.fn(() => Promise.resolve()),
+  playChallengePrompt: vi.fn(() => Promise.resolve()),
   stopCurrentSpeech: vi.fn(),
   playSuccessSfx: vi.fn(),
   playFanfareSfx: vi.fn(),

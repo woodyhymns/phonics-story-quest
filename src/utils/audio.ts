@@ -228,6 +228,14 @@ export function playQuizAudio(quizId: string, fallbackText?: string): Promise<vo
   return playMp3(`${BASE}audio/quiz/${quizId}.mp3?${AUDIO_VERSION}`, fallbackText);
 }
 
+export function playQuizChoice(quizId: string, choiceIdx: number, fallbackText?: string): Promise<void> {
+  return playMp3(`${BASE}audio/quiz_choices/${quizId}_c${choiceIdx}.mp3?${AUDIO_VERSION}`, fallbackText);
+}
+
+export function playChallengePrompt(itemId: string, fallbackText?: string): Promise<void> {
+  return playMp3(`${BASE}audio/challenge/${itemId}_prompt.mp3?${AUDIO_VERSION}`, fallbackText);
+}
+
 export function speakQuizChoice(text: string): Promise<void> {
   stopCurrentSpeech();
   return new Promise((resolve) => {

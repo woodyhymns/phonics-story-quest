@@ -236,7 +236,7 @@ export const WordBuilder: React.FC<Props> = ({ unit, onComplete, onSkip }) => {
                         ? 'bg-[#D87A88] border-[#C76876] text-[#FFFDF9] animate-pop'
                         : 'bg-[#6395B8] border-[#5283A6] text-[#FFFDF9] animate-pop'
                       : isCurrent
-                      ? 'bg-[#FFFDF9] border-dashed border-[#D97757] text-[#D97757] scale-105'
+                      ? 'bg-[#FFFDF9] border-dashed border-[#D97757] text-[#D97757] animate-breathe'
                       : 'bg-[#FFFDF9]/80 border-dashed border-[#D6C9B6] text-[#D6C9B6]'
                   } ${isListening ? 'ring-4 ring-[#E6A93B] scale-108' : ''} ${solved ? 'ring-4 ring-[#6B9B7B]' : ''}`}
                 >

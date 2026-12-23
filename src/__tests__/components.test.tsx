@@ -21,6 +21,8 @@ vi.mock('../utils/audio', () => ({
   }),
   playPrompt: vi.fn(() => Promise.resolve()),
   playQuizAudio: vi.fn(() => Promise.resolve()),
+  playQuizChoice: vi.fn(() => Promise.resolve()),
+  playChallengePrompt: vi.fn(() => Promise.resolve()),
   playBlendSequence: vi.fn((_letters, _word, onStep) => {
     onStep?.(0);
     onStep?.(-1);
@@ -192,26 +194,26 @@ describe('Core Phonics Interactive Components (UT)', () => {
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
-  it('App: renders 8 units, opens Guide & Meadow modals, and persists progress in localStorage', () => {
+  it('App: renders 20 units, Hero Card, opens Guide & Meadow modals, and persists progress in localStorage', async () => {
     render(<App />);
     expect(screen.getByText('Choose Your Story')).toBeInTheDocument();
-    expect(screen.getByText('The Fat Cat')).toBeInTheDocument();
+    expect(screen.getAllByText('The Fat Cat').length).toBeGreaterThanOrEqual(1);
     expect(screen.getByText('Star at the Farm')).toBeInTheDocument();
 
     // Open Parent Guide modal
     fireEvent.click(screen.getByRole('button', { name: /Guide/i }));
-    expect(screen.getByText('Parent Guide')).toBeInTheDocument();
+    expect(await screen.findByText('Parent Guide')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /Got It/i }));
 
     // Open Story Meadow modal
     fireEvent.click(screen.getByRole('button', { name: /Meadow/i }));
-    expect(screen.getByText('My Story Meadow')).toBeInTheDocument();
+    expect(await screen.findByText('My Story Meadow')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /Close/i }));
 
     // Open Feedback modal, type a suggestion, and submit
     const openSpy = vi.spyOn(window, 'open').mockImplementation(() => null);
     fireEvent.click(screen.getByRole('button', { name: /Feedback/i }));
-    expect(screen.getByText('Share Feedback')).toBeInTheDocument();
+    expect(await screen.findByText('Share Feedback')).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText(/Your suggestion or idea/i), {
       target: { value: 'Add a unicorn storybook!' },
     });
@@ -229,7 +231,7 @@ describe('Core Phonics Interactive Components (UT)', () => {
 
     // Open RAZ Companion modal, switch to Today's RAZ Words, add a custom word
     fireEvent.click(screen.getByRole('button', { name: /RAZ/i }));
-    expect(screen.getByText('RAZ Reading Companion')).toBeInTheDocument();
+    expect(await screen.findByText('RAZ Reading Companion')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /Today's RAZ Words/i }));
     fireEvent.change(screen.getByPlaceholderText(/Type tricky RAZ words/i), {
       target: { value: 'duck' },
@@ -240,14 +242,14 @@ describe('Core Phonics Interactive Components (UT)', () => {
 
     // Open 1st Grade Challenge modal (Word Sort + Missing Word)
     fireEvent.click(screen.getByRole('button', { name: /Challenge/i }));
-    expect(screen.getByText('1st Grade Challenge')).toBeInTheDocument();
+    expect(await screen.findByText('1st Grade Challenge')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /Missing Word/i }));
     expect(screen.getByText(/Tap the word that makes sense!/i)).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Close' }));
 
     // Open Reader Profile modal -> add new reader "Emma" -> verify personalized greeting
     fireEvent.click(screen.getByRole('button', { name: /Reader Profile/i }));
-    expect(screen.getByText('Who Is Reading Today?')).toBeInTheDocument();
+    expect(await screen.findByText('Who Is Reading Today?')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /Add Reader/i }));
     fireEvent.change(screen.getByLabelText(/Reader Name/i), { target: { value: 'Emma' } });
     fireEvent.click(screen.getByRole('button', { name: /Save Reader/i }));
@@ -256,7 +258,6 @@ describe('Core Phonics Interactive Components (UT)', () => {
   });
 
   it('App: skipping does not award unearned stars; completing preserves tappedWords & shows Continue', async () => {
-    vi.useFakeTimers();
     localStorage.setItem(
       'phonics_adventure_progress_v1',
       JSON.stringify({ completedStages: {}, stickers: [], tappedWords: ['cat', 'hat'] })
@@ -264,13 +265,15 @@ describe('Core Phonics Interactive Components (UT)', () => {
     const { container } = render(<App />);
 
     // Open Unit 1 and click Skip to Blend -> advances WITHOUT awarding star!
-    fireEvent.click(screen.getByText('The Fat Cat'));
-    fireEvent.click(screen.getByRole('button', { name: /Skip to Blend/i }));
-    expect(screen.getByText('Slide & Blend')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /The Fat Cat/i }));
+    const skipBtn = await screen.findByRole('button', { name: /Skip to Blend/i });
+    fireEvent.click(skipBtn);
+    expect(await screen.findByText('Slide & Blend')).toBeInTheDocument();
     const afterSkip = JSON.parse(localStorage.getItem('phonics_adventure_progress_v1') || '{}');
     expect(afterSkip.completedStages[UNITS[0].id] ?? []).toEqual([]);
 
     // Go back to Sounds via stepper (verifying aria-label="Sounds") and actually complete all 6 bubbles!
+    vi.useFakeTimers();
     fireEvent.click(screen.getByRole('button', { name: /^Sounds$/i }));
     for (let r = 0; r < 6; r++) {
       const targetBtn = container.querySelector('button[data-bubble-target="true"]') as HTMLElement;
@@ -279,6 +282,7 @@ describe('Core Phonics Interactive Components (UT)', () => {
         await vi.advanceTimersByTimeAsync(950);
       });
     }
+    vi.useRealTimers();
 
     const saved = JSON.parse(localStorage.getItem('phonics_adventure_progress_v1') || '{}');
     expect(saved.tappedWords).toEqual(['cat', 'hat']);
@@ -288,13 +292,12 @@ describe('Core Phonics Interactive Components (UT)', () => {
     fireEvent.click(screen.getByRole('button', { name: /Map/i }));
     expect(screen.getByText('Continue')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /Guide/i }));
-    expect(screen.getByText('Parent Guide')).toBeInTheDocument();
+    expect(await screen.findByText('Parent Guide')).toBeInTheDocument();
     fireEvent.keyDown(window, { key: 'Escape' });
     expect(screen.queryByText('Parent Guide')).not.toBeInTheDocument();
-    vi.useRealTimers();
   });
 
-  it('App: switching reader profiles never overwrites target profile storage with previous profile state', () => {
+  it('App: switching reader profiles never overwrites target profile storage with previous profile state', async () => {
     localStorage.setItem(
       'phonics_story_quest_profiles_v1',
       JSON.stringify({
@@ -319,7 +322,7 @@ describe('Core Phonics Interactive Components (UT)', () => {
 
     // Switch to Leo (clicking a profile selects it and closes the modal)
     fireEvent.click(screen.getByRole('button', { name: /Reader Profile/i }));
-    fireEvent.click(screen.getByText('Leo'));
+    fireEvent.click(await screen.findByText('Leo'));
     expect(screen.getByText(/Hi, Leo! Choose Your Story/i)).toBeInTheDocument();
 
     // Verify neither profile's localStorage was clobbered by the other!

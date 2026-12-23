@@ -32,7 +32,7 @@ import {
   playSentenceWithSync,
   playPrompt,
   playQuizAudio,
-  speakQuizChoice,
+  playQuizChoice,
   playBlendSequence,
   playPopSfx,
   playSuccessSfx,
@@ -637,7 +637,7 @@ export const MiniBook: React.FC<Props> = ({
                   <button
                     type="button"
                     aria-label={`Listen to option ${displayIdx + 1}`}
-                    onClick={() => speakQuizChoice(choice)}
+                    onClick={() => playQuizChoice(q.id, origIdx, choice)}
                     className="wood-btn shrink-0 w-14 rounded-2xl bg-[#EBF3F8] hover:bg-[#DCEAF4] border-2 border-[#C7DCEB] text-[#446D8A] flex items-center justify-center cursor-pointer"
                     title="Listen to this choice"
                   >
@@ -694,7 +694,7 @@ export const MiniBook: React.FC<Props> = ({
               <button
                 onClick={handleOpenGiftBox}
                 aria-label="Open Gift Box"
-                className="w-full h-full rounded-2xl bg-gradient-to-br from-[#FBF0F2] to-[#FAF0DC] border-2 border-dashed border-[#D97757] flex flex-col items-center justify-center gap-2 cursor-pointer animate-hint-glow hover:scale-105 transition-transform"
+                className="relative overflow-hidden w-full h-full rounded-2xl bg-gradient-to-br from-[#FBF0F2] to-[#FAF0DC] border-2 border-dashed border-[#D97757] flex flex-col items-center justify-center gap-2 cursor-pointer animate-hint-glow animate-shimmer hover:scale-105 transition-transform"
               >
                 <Gift className="w-16 h-16 text-[#D97757]" />
                 <span className="font-display font-bold text-sm text-[#C45E3E] px-2">
@@ -870,8 +870,15 @@ export const MiniBook: React.FC<Props> = ({
         key={page.id}
         className="w-full flex-1 storybook-card rounded-[2rem] p-3.5 sm:p-5 grid grid-cols-1 lg:grid-cols-2 gap-4 lg:gap-6 items-center relative animate-page-turn"
       >
-        {/* Subtle center book crease on landscape tablets & desktops */}
-        <div className="hidden lg:block absolute top-6 bottom-6 left-1/2 -translate-x-1/2 w-px bg-gradient-to-b from-transparent via-[#E0D2BC] to-transparent" />
+        {/* Realistic 3D hardcover book center gutter on landscape tablets & desktops */}
+        <div
+          aria-hidden="true"
+          className="hidden lg:block pointer-events-none absolute top-4 bottom-4 left-1/2 -translate-x-1/2 w-10 book-gutter"
+        />
+        <div
+          aria-hidden="true"
+          className="hidden lg:block pointer-events-none absolute top-6 bottom-6 left-1/2 -translate-x-1/2 w-px bg-gradient-to-b from-transparent via-[#D8C9B2] to-transparent"
+        />
 
         {/* Left Page: Full Gouache Illustration Plate */}
         <div className="w-full flex flex-col items-center justify-center">
@@ -954,11 +961,13 @@ export const MiniBook: React.FC<Props> = ({
                 <button
                   key={tIdx}
                   onClick={() => handleTokenTap(token, tIdx)}
-                  className={`px-4 py-2 rounded-2xl font-literacy font-bold text-3xl sm:text-4xl transition-all cursor-pointer border-b-4 ${
-                    isCvc
+                  className={`px-4 py-2 rounded-2xl font-literacy font-bold text-3xl sm:text-4xl transition-all duration-200 cursor-pointer border-b-4 active:translate-y-0.5 ${
+                    isActive
+                      ? 'bg-[#FDE8B4] text-[#3D322A] border-[#E6A93B] -translate-y-1 shadow-md'
+                      : isCvc
                       ? 'bg-[#FAF5EC] hover:bg-[#F3E9D8] text-[#3D322A] border-[#E0D2BC]'
                       : 'bg-[#FBF0F2] hover:bg-[#F6E2E5] text-[#B85A69] border-[#E8C5CB]'
-                  } ${isActive ? 'scale-110 ring-4 ring-[#E6A93B] bg-[#FAF0DC]' : ''}`}
+                  }`}
                 >
                   <span>{token.text}</span>
                   {isCvc && soundOutMode && token.letters && (

@@ -152,7 +152,7 @@ async function run() {
   }
 
   // Assert all 20 unit cards rendered & all cover images loaded with naturalWidth > 0
-  const unitCount = await page.locator('main button').count();
+  const unitCount = await page.locator('main button[data-unit-card="true"]').count();
   if (unitCount !== 20) {
     throw new Error(`Expected 20 unit cards on bookshelf, got ${unitCount}`);
   }

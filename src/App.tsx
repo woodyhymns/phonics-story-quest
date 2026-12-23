@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, Suspense, lazy } from 'react';
 import {
   Home,
   Star,
@@ -16,23 +16,51 @@ import {
   BookOpenCheck,
   Compass,
   Flame,
+  Crown,
 } from 'lucide-react';
 import { UNITS, PhonicsUnit } from './data/units';
 import { Illustration, preloadIllustrations } from './components/Illustrations';
-import { WarmupBubbles } from './components/WarmupBubbles';
-import { BlendingTrain } from './components/BlendingTrain';
-import { WordBuilder } from './components/WordBuilder';
-import { MiniBook } from './components/MiniBook';
-import { ParentModal } from './components/ParentModal';
-import { StickerAlbum } from './components/StickerAlbum';
-import { BlendingBoard } from './components/BlendingBoard';
-import { FeedbackModal } from './components/FeedbackModal';
-import { PracticeWordsModal } from './components/PracticeWordsModal';
-import { RazCompanionModal } from './components/RazCompanionModal';
-import { ChallengeModal } from './components/ChallengeModal';
-import { ProfileModal } from './components/ProfileModal';
-import { ProgressMapModal } from './components/ProgressMapModal';
 import { DailyGoalBanner } from './components/DailyGoalBanner';
+
+const WarmupBubbles = lazy(() =>
+  import('./components/WarmupBubbles').then((m) => ({ default: m.WarmupBubbles }))
+);
+const BlendingTrain = lazy(() =>
+  import('./components/BlendingTrain').then((m) => ({ default: m.BlendingTrain }))
+);
+const WordBuilder = lazy(() =>
+  import('./components/WordBuilder').then((m) => ({ default: m.WordBuilder }))
+);
+const MiniBook = lazy(() =>
+  import('./components/MiniBook').then((m) => ({ default: m.MiniBook }))
+);
+const ParentModal = lazy(() =>
+  import('./components/ParentModal').then((m) => ({ default: m.ParentModal }))
+);
+const StickerAlbum = lazy(() =>
+  import('./components/StickerAlbum').then((m) => ({ default: m.StickerAlbum }))
+);
+const BlendingBoard = lazy(() =>
+  import('./components/BlendingBoard').then((m) => ({ default: m.BlendingBoard }))
+);
+const FeedbackModal = lazy(() =>
+  import('./components/FeedbackModal').then((m) => ({ default: m.FeedbackModal }))
+);
+const PracticeWordsModal = lazy(() =>
+  import('./components/PracticeWordsModal').then((m) => ({ default: m.PracticeWordsModal }))
+);
+const RazCompanionModal = lazy(() =>
+  import('./components/RazCompanionModal').then((m) => ({ default: m.RazCompanionModal }))
+);
+const ChallengeModal = lazy(() =>
+  import('./components/ChallengeModal').then((m) => ({ default: m.ChallengeModal }))
+);
+const ProfileModal = lazy(() =>
+  import('./components/ProfileModal').then((m) => ({ default: m.ProfileModal }))
+);
+const ProgressMapModal = lazy(() =>
+  import('./components/ProgressMapModal').then((m) => ({ default: m.ProgressMapModal }))
+);
 import {
   loadProfilesStore,
   saveProfilesStore,
@@ -162,6 +190,7 @@ export function App() {
   const [showChallenge, setShowChallenge] = useState(false);
   const [showProfiles, setShowProfiles] = useState(false);
   const [showPassport, setShowPassport] = useState(false);
+  const [shelfFilter, setShelfFilter] = useState<string>('all');
   const [streakDays, setStreakDays] = useState<number>(() =>
     getProfileStreak(activeProfile.id).streakDays
   );
@@ -508,8 +537,9 @@ export function App() {
             </div>
           </>
         ) : (
-          /* Home Bookshelf Controls — wraps cleanly on 390px mobile, never clips off right edge! */
+          /* Home Bookshelf Controls — visual stratification: Kid-Primary vs Tools/Grown-Ups */
           <div className="flex flex-wrap items-center justify-end gap-1.5 sm:gap-2">
+            {/* Kid-Primary Tier: Reader Profile + Stars + Story Meadow */}
             <button
               onClick={() => {
                 stopCurrentSpeech();
@@ -531,75 +561,6 @@ export function App() {
               )}
             </button>
 
-            <button
-              onClick={() => {
-                stopCurrentSpeech();
-                setShowPassport(true);
-              }}
-              className="wood-btn bg-[#EBF3F8] hover:bg-[#DCEAF4] text-[#446D8A] font-display font-bold px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-2xl flex items-center gap-1.5 cursor-pointer text-xs sm:text-sm"
-              title="Reading Passport"
-              aria-label="Passport"
-            >
-              <Compass className="w-4 h-4" />
-              <span className="hidden xl:inline">Passport</span>
-            </button>
-
-            <button
-              onClick={() => {
-                stopCurrentSpeech();
-                setShowRaz(true);
-              }}
-              className="wood-btn bg-[#E8F3EC] hover:bg-[#D6EAD9] text-[#4C7A5C] font-display font-bold px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-2xl flex items-center gap-1.5 cursor-pointer text-xs sm:text-sm"
-              title="RAZ Companion"
-            >
-              <BookOpenCheck className="w-4 h-4" />
-              <span>RAZ</span>
-            </button>
-
-            <button
-              onClick={() => {
-                stopCurrentSpeech();
-                setShowChallenge(true);
-              }}
-              className="wood-btn bg-[#F2EDF7] hover:bg-[#E7DFF0] text-[#7D649C] font-display font-bold px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-2xl flex items-center gap-1.5 cursor-pointer text-xs sm:text-sm"
-              title="1st Grade Challenge"
-              aria-label="Challenge"
-            >
-              <Sparkles className="w-4 h-4" />
-              <span className="hidden sm:inline">Challenge</span>
-            </button>
-
-            <button
-              onClick={() => {
-                stopCurrentSpeech();
-                setShowPracticeWords(true);
-              }}
-              className="wood-btn bg-[#FAF5EC] hover:bg-[#F3ECE0] text-[#5C4E43] font-display font-bold px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-2xl border border-[#EAE0D0] flex items-center gap-1.5 cursor-pointer text-xs sm:text-sm"
-              title="My Practice Words"
-              aria-label="Words"
-            >
-              <BookMarked className="w-4 h-4 text-[#6395B8]" />
-              <span className="hidden xl:inline">Words</span>
-              {tappedWords.length > 0 && (
-                <span className="bg-[#6395B8] text-white text-[11px] font-bold px-1.5 py-0.5 rounded-full">
-                  {tappedWords.length}
-                </span>
-              )}
-            </button>
-
-            <button
-              onClick={() => {
-                stopCurrentSpeech();
-                setShowBlendingBoard(true);
-              }}
-              className="wood-btn bg-[#EBF3F8] hover:bg-[#DCEAF4] text-[#446D8A] font-display font-bold px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-2xl flex items-center gap-1.5 cursor-pointer text-xs sm:text-sm"
-              title="Blending Board"
-              aria-label="Board"
-            >
-              <Layers className="w-4 h-4" />
-              <span className="hidden xl:inline">Board</span>
-            </button>
-
             <div className="flex items-center gap-1 bg-[#FAF0DC] px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-2xl border border-[#EED9B0]">
               <Star className="w-4 h-4 text-[#E6A93B] fill-[#E6A93B]" />
               <span className="font-display font-bold text-[#8A611C] text-xs sm:text-sm">{totalStars}</span>
@@ -618,9 +579,81 @@ export function App() {
               </span>
             </button>
 
+            <span aria-hidden="true" className="hidden md:inline-block h-6 w-px bg-[#E6DAC8] mx-0.5" />
+
+            {/* Learning Tools & Grown-Ups Tier (softer parchment tone) */}
+            <button
+              onClick={() => {
+                stopCurrentSpeech();
+                setShowChallenge(true);
+              }}
+              className="bg-[#F5F0FA] hover:bg-[#EAE1F5] text-[#7D649C] border border-[#E2D6F0] font-display font-bold px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-2xl flex items-center gap-1.5 cursor-pointer text-xs sm:text-sm transition-colors"
+              title="1st Grade Challenge"
+              aria-label="Challenge"
+            >
+              <Sparkles className="w-4 h-4" />
+              <span className="hidden sm:inline">Challenge</span>
+            </button>
+
+            <button
+              onClick={() => {
+                stopCurrentSpeech();
+                setShowRaz(true);
+              }}
+              className="bg-[#EDF6F0] hover:bg-[#DCEEE2] text-[#4C7A5C] border border-[#CDE3D5] font-display font-bold px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-2xl flex items-center gap-1.5 cursor-pointer text-xs sm:text-sm transition-colors"
+              title="RAZ Companion"
+            >
+              <BookOpenCheck className="w-4 h-4" />
+              <span>RAZ</span>
+            </button>
+
+            <button
+              onClick={() => {
+                stopCurrentSpeech();
+                setShowPracticeWords(true);
+              }}
+              className="bg-[#FAF5EC] hover:bg-[#F3ECE0] text-[#5C4E43] font-display font-bold px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-2xl border border-[#EAE0D0] flex items-center gap-1.5 cursor-pointer text-xs sm:text-sm transition-colors"
+              title="My Practice Words"
+              aria-label="Words"
+            >
+              <BookMarked className="w-4 h-4 text-[#6395B8]" />
+              <span className="hidden xl:inline">Words</span>
+              {tappedWords.length > 0 && (
+                <span className="bg-[#6395B8] text-white text-[11px] font-bold px-1.5 py-0.5 rounded-full">
+                  {tappedWords.length}
+                </span>
+              )}
+            </button>
+
+            <button
+              onClick={() => {
+                stopCurrentSpeech();
+                setShowBlendingBoard(true);
+              }}
+              className="bg-[#FAF5EC] hover:bg-[#F3ECE0] text-[#5C4E43] border border-[#EAE0D0] font-display font-bold px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-2xl flex items-center gap-1.5 cursor-pointer text-xs sm:text-sm transition-colors"
+              title="Blending Board"
+              aria-label="Board"
+            >
+              <Layers className="w-4 h-4 text-[#446D8A]" />
+              <span className="hidden xl:inline">Board</span>
+            </button>
+
+            <button
+              onClick={() => {
+                stopCurrentSpeech();
+                setShowPassport(true);
+              }}
+              className="bg-[#FAF5EC] hover:bg-[#F3ECE0] text-[#5C4E43] border border-[#EAE0D0] font-display font-bold px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-2xl flex items-center gap-1.5 cursor-pointer text-xs sm:text-sm transition-colors"
+              title="Reading Passport"
+              aria-label="Passport"
+            >
+              <Compass className="w-4 h-4 text-[#446D8A]" />
+              <span className="hidden xl:inline">Passport</span>
+            </button>
+
             <button
               onClick={() => setShowParentModal(true)}
-              className="bg-[#F3ECE0] hover:bg-[#EAE0D0] text-[#6E6054] font-display font-bold px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-2xl flex items-center gap-1.5 text-xs sm:text-sm cursor-pointer"
+              className="bg-[#FAF5EC]/80 hover:bg-[#EFE7D8] text-[#7A6B5E] border border-[#EAE0D0] font-display font-bold px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-2xl flex items-center gap-1.5 text-xs sm:text-sm cursor-pointer transition-colors"
               title="Parent Guide"
               aria-label="Guide"
             >
@@ -630,7 +663,7 @@ export function App() {
 
             <button
               onClick={() => setShowFeedback(true)}
-              className="bg-[#F3ECE0] hover:bg-[#EAE0D0] text-[#6E6054] font-display font-bold px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-2xl flex items-center gap-1.5 text-xs sm:text-sm cursor-pointer"
+              className="bg-[#FAF5EC]/80 hover:bg-[#EFE7D8] text-[#7A6B5E] border border-[#EAE0D0] font-display font-bold px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-2xl flex items-center gap-1.5 text-xs sm:text-sm cursor-pointer transition-colors"
               title="Share Feedback"
               aria-label="Feedback"
             >
@@ -657,36 +690,156 @@ export function App() {
               </h2>
             </div>
 
-            {/* Daily 3-Step Reading Goal & Streak Banner */}
+            {/* Daily 3-Step Reading Goal, Streak & My Words Review Banner */}
             <DailyGoalBanner
               profileId={activeProfile.id}
               readerName={activeProfile.name}
               refreshKey={totalStars}
+              tappedWordsCount={tappedWords.length}
+              onOpenPracticeWords={() => {
+                stopCurrentSpeech();
+                setShowPracticeWords(true);
+              }}
             />
 
-            {/* Four Wooden Montessori Bookshelf Rows (4 Books per Shelf = 16 Books!) */}
+            {/* "Continue Your Adventure" Hero Card — 1 obvious focal CTA for a 6-year-old */}
+            {(() => {
+              const nextUnit =
+                UNITS.find((u) => (progress.completedStages[u.id] ?? []).length < 4) ?? UNITS[0];
+              const doneStages = progress.completedStages[nextUnit.id] ?? [];
+              const nextStageIdx: Stage = ([0, 1, 2, 3] as Stage[]).find((s) => !doneStages.includes(s)) ?? 0;
+              const nextStageLabel = STAGE_ITEMS[nextStageIdx]?.name ?? 'Sounds';
+              const heroAccent = UNIT_ACCENTS[nextUnit.id] ?? { badge: 'bg-[#D97757]', btn: 'bg-[#D97757]' };
+              return (
+                <section
+                  aria-label="Continue Your Adventure"
+                  className="storybook-card rounded-[2rem] p-4 sm:p-5 flex flex-col sm:flex-row items-center justify-between gap-4 relative overflow-hidden"
+                >
+                  <div className={`book-spine absolute top-0 bottom-0 left-0 w-3 ${heroAccent.badge}`} />
+                  <div
+                    onClick={() => handleOpenUnit(nextUnit)}
+                    className="flex items-center gap-4 min-w-0 w-full sm:w-auto pl-2 cursor-pointer"
+                  >
+                    <div className="w-20 h-20 sm:w-24 sm:h-24 rounded-2xl overflow-hidden border-2 border-[#EAE0D0] bg-[#FAF5EC] shrink-0 shadow-xs">
+                      <Illustration name={nextUnit.mascot} className="w-full h-full" />
+                    </div>
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-2 mb-1">
+                        <span className="text-[11px] font-display font-bold uppercase tracking-wider text-[#B87D28] bg-[#FAF0DC] border border-[#EED9B0] px-2.5 py-0.5 rounded-full">
+                          {doneStages.length > 0 ? 'Continue Your Adventure' : 'Up Next'}
+                        </span>
+                        <span className={`${heroAccent.badge} text-[#FFFDF9] text-[11px] font-display font-bold px-2.5 py-0.5 rounded-full`}>
+                          {nextUnit.levelTag} · {nextUnit.focusBadge}
+                        </span>
+                      </div>
+                      <h3 className="text-xl sm:text-2xl font-display font-bold text-[#3D322A] truncate">
+                        {nextUnit.title}
+                      </h3>
+                      <div className="flex items-center gap-1.5 mt-1.5">
+                        {STAGE_ITEMS.map((st) => {
+                          const done = doneStages.includes(st.id);
+                          const isCurrent = st.id === nextStageIdx;
+                          return (
+                            <span
+                              key={st.id}
+                              className={`text-[11px] font-display font-bold px-2 py-0.5 rounded-full border ${
+                                done
+                                  ? 'bg-[#E8F3EC] border-[#B7D4C1] text-[#4C7A5C]'
+                                  : isCurrent
+                                  ? 'bg-[#FAF0DC] border-[#E6A93B] text-[#8A611C]'
+                                  : 'bg-[#FAF5EC] border-[#EAE0D0] text-[#9A8B7C]'
+                              }`}
+                            >
+                              {st.name}
+                            </span>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    data-hero-cta="true"
+                    onClick={() => handleOpenUnit(nextUnit)}
+                    className={`wood-btn shrink-0 w-full sm:w-auto px-7 py-3.5 rounded-2xl ${heroAccent.btn} text-[#FFFDF9] font-display font-bold text-lg flex items-center justify-center gap-2 cursor-pointer`}
+                  >
+                    <Play className="w-5 h-5 fill-[#FFFDF9]" />
+                    {doneStages.length > 0 ? `Continue · ${nextStageLabel}` : 'Start Adventure'}
+                  </button>
+                </section>
+              );
+            })()}
+
+            {/* Shelf Filter Pills (default: All 20) */}
+            <div className="flex items-center gap-2 overflow-x-auto pb-1 -mx-1 px-1">
+              {[
+                { id: 'all', label: `All ${UNITS.length}` },
+                { id: 'shelf-1', label: 'First Readers' },
+                { id: 'shelf-2', label: 'Growing' },
+                { id: 'shelf-3', label: 'Science' },
+                { id: 'shelf-4', label: 'World' },
+                { id: 'shelf-5', label: 'Explorers' },
+              ].map((pill) => {
+                const active = shelfFilter === pill.id;
+                return (
+                  <button
+                    key={pill.id}
+                    type="button"
+                    onClick={() => setShelfFilter(pill.id)}
+                    className={`shrink-0 px-4 py-1.5 rounded-full font-display font-bold text-xs sm:text-sm border-2 transition-all cursor-pointer ${
+                      active
+                        ? 'bg-[#3D322A] text-[#FFFDF9] border-[#3D322A] shadow-xs'
+                        : 'bg-[#FFFDF9] text-[#6E6054] border-[#EAE0D0] hover:border-[#D97757]/60'
+                    }`}
+                  >
+                    {pill.label}
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* Five Wooden Montessori Bookshelf Rows (4 Books per Shelf = 20 Books!) */}
             {[
-              { label: 'Shelf 1 · First Readers (CVC & CCVC)', units: UNITS.slice(0, 4) },
-              { label: 'Shelf 2 · Growing Readers (Digraphs to Bossy R)', units: UNITS.slice(4, 8) },
+              { id: 'shelf-1', label: 'Shelf 1 · First Readers (CVC & CCVC)', units: UNITS.slice(0, 4) },
+              { id: 'shelf-2', label: 'Shelf 2 · Growing Readers (Digraphs to Bossy R)', units: UNITS.slice(4, 8) },
               {
+                id: 'shelf-3',
                 label: 'Shelf 3 · Science & Nature (RAZ G/H Bridge)',
                 units: UNITS.filter((u) => ['unit-9', 'unit-10', 'unit-13', 'unit-14'].includes(u.id)),
               },
               {
+                id: 'shelf-4',
                 label: 'Shelf 4 · Around the World · Culture & Geography',
                 units: UNITS.filter((u) => ['unit-11', 'unit-12', 'unit-15', 'unit-16'].includes(u.id)),
               },
               {
+                id: 'shelf-5',
                 label: 'Shelf 5 · Curious Explorers (RAZ H/I Bridge)',
                 units: UNITS.filter((u) => ['unit-17', 'unit-18', 'unit-19', 'unit-20'].includes(u.id)),
               },
-            ].map((shelf, shelfIdx) => (
-              <div key={shelfIdx} className="space-y-2.5">
+            ]
+              .filter((shelf) => shelfFilter === 'all' || shelfFilter === shelf.id)
+              .map((shelf) => {
+                const shelfReadCount = shelf.units.filter((u) =>
+                  progress.stickers.includes(u.stickerId)
+                ).length;
+                const shelfComplete = shelfReadCount === shelf.units.length;
+                return (
+              <div key={shelf.id} className="space-y-2.5">
                 <div className="flex items-center justify-between px-1">
                   <span className="text-xs font-display font-bold uppercase tracking-wider text-[#9A8B7C]">
                     {shelf.label}
                   </span>
-                  <span className="text-xs font-semibold text-[#B0A293]">6 pages each</span>
+                  {shelfComplete ? (
+                    <span className="inline-flex items-center gap-1 bg-[#FAF0DC] border border-[#E6A93B] text-[#8A611C] text-xs font-display font-bold px-2.5 py-0.5 rounded-full">
+                      <Crown className="w-3.5 h-3.5 text-[#E6A93B] fill-[#E6A93B]" />
+                      Shelf Complete!
+                    </span>
+                  ) : (
+                    <span className="text-xs font-display font-bold text-[#9A8B7C] bg-[#FAF5EC] border border-[#EAE0D0] px-2.5 py-0.5 rounded-full">
+                      {shelfReadCount} / {shelf.units.length} Read
+                    </span>
+                  )}
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
@@ -698,6 +851,7 @@ export function App() {
                     return (
                       <button
                         key={unit.id}
+                        data-unit-card="true"
                         onClick={() => handleOpenUnit(unit)}
                         className="group relative text-left storybook-card rounded-r-[1.75rem] rounded-l-xl pl-5 pr-4 py-4 hover:-translate-y-1.5 transition-all flex flex-col justify-between gap-3 cursor-pointer overflow-hidden"
                       >
@@ -725,11 +879,19 @@ export function App() {
                             </div>
                           </div>
 
-                          {/* Hand-painted Gouache Cover */}
-                          <div className="w-full aspect-square bg-[#FAF5EC] rounded-2xl overflow-hidden mb-3 border border-[#EAE0D0]">
+                          {/* Hand-painted Gouache Cover + Gold Foil Seal when completed */}
+                          <div className="relative w-full aspect-square bg-[#FAF5EC] rounded-2xl overflow-hidden mb-3 border border-[#EAE0D0]">
                             <div className="w-full h-full group-hover:scale-105 transition-transform duration-500">
                               <Illustration name={unit.mascot} className="w-full h-full" />
                             </div>
+                            {hasSticker && (
+                              <div
+                                title="Completed Book"
+                                className="absolute top-2.5 right-2.5 w-8 h-8 rounded-full bg-gradient-to-br from-[#F7D774] via-[#E6A93B] to-[#C88622] border-2 border-[#FFFDF9] shadow-md flex items-center justify-center animate-pop"
+                              >
+                                <Crown className="w-4 h-4 text-[#FFFDF9] fill-[#FFFDF9]" />
+                              </div>
+                            )}
                           </div>
 
                           <h3 className="text-xl font-display font-bold text-[#3D322A] leading-snug">
@@ -754,10 +916,18 @@ export function App() {
                 {/* Warm Wooden Bookshelf Ledge */}
                 <div className="wooden-shelf hidden lg:block w-full" />
               </div>
-            ))}
+                );
+              })}
           </div>
         ) : (
           <div className="w-full h-full flex-1">
+            <Suspense
+              fallback={
+                <div className="w-full h-full flex items-center justify-center py-20 text-[#9A8B7C] font-display font-bold text-lg animate-pulse">
+                  Opening your storybook...
+                </div>
+              }
+            >
             {stage === 0 && (
               <WarmupBubbles
                 key={`${activeUnit.id}-0`}
@@ -802,12 +972,14 @@ export function App() {
                 onWordTapped={handleRecordTappedWord}
               />
             )}
+            </Suspense>
           </div>
         )}
       </main>
       </div>
 
-      {/* Modals */}
+      {/* Modals (code-split via React.lazy for instant tablet first paint) */}
+      <Suspense fallback={null}>
       {showParentModal && (
         <ParentModal
           unit={activeUnit}
@@ -870,6 +1042,7 @@ export function App() {
           onClose={() => setShowPassport(false)}
         />
       )}
+      </Suspense>
     </div>
   );
 }

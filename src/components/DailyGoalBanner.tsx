@@ -1,16 +1,20 @@
 import React from 'react';
-import { Star, Flame, Sparkles, CheckCircle2 } from 'lucide-react';
+import { Star, Flame, Sparkles, CheckCircle2, BookMarked } from 'lucide-react';
 import { getDailyGoalProgress, getProfileStreak } from '../data/profiles';
 
 interface Props {
   profileId: string;
   readerName?: string;
   refreshKey?: number | string;
+  tappedWordsCount?: number;
+  onOpenPracticeWords?: () => void;
 }
 
 export const DailyGoalBanner: React.FC<Props> = ({
   profileId,
   readerName,
+  tappedWordsCount = 0,
+  onOpenPracticeWords,
 }) => {
   const { todayCount, goal } = getDailyGoalProgress(profileId);
   const { streakDays } = getProfileStreak(profileId);
@@ -59,10 +63,10 @@ export const DailyGoalBanner: React.FC<Props> = ({
               {clampedCount} / {goal} today
             </span>
           </div>
-          <div className="w-full h-2.5 bg-[#F0E6D6] rounded-full overflow-hidden mt-1.5">
+          <div className="w-full h-2.5 bg-[#F0E6D6] rounded-full overflow-hidden mt-1.5 relative">
             <div
-              className={`h-full rounded-full transition-all duration-300 ${
-                isGoalComplete ? 'bg-[#6B9B7B]' : 'bg-[#E6A93B]'
+              className={`h-full rounded-full transition-all duration-300 relative overflow-hidden ${
+                isGoalComplete ? 'bg-[#6B9B7B] animate-shimmer' : 'bg-[#E6A93B]'
               }`}
               style={{ width: `${pct}%` }}
             />
@@ -80,6 +84,16 @@ export const DailyGoalBanner: React.FC<Props> = ({
             <Flame className="w-4 h-4 text-[#D97757] fill-[#E6A93B]" />
             {streakDays} {streakDays === 1 ? 'day' : 'days'}
           </span>
+        )}
+        {tappedWordsCount > 0 && onOpenPracticeWords && (
+          <button
+            type="button"
+            onClick={onOpenPracticeWords}
+            className="wood-btn inline-flex items-center gap-1.5 bg-[#EBF3F8] hover:bg-[#DCEAF4] border border-[#C7DCEB] text-[#446D8A] font-display font-bold text-xs sm:text-sm px-3 py-1 rounded-full cursor-pointer whitespace-nowrap"
+          >
+            <BookMarked className="w-3.5 h-3.5" />
+            Review {tappedWordsCount} {tappedWordsCount === 1 ? 'Word' : 'Words'}
+          </button>
         )}
         {isGoalComplete ? (
           <span className="inline-flex items-center gap-1.5 bg-[#EBF4EE] border border-[#B7D4C1] text-[#4E7A5E] font-display font-bold text-xs sm:text-sm px-3.5 py-1 rounded-full animate-pop whitespace-nowrap">

@@ -3,6 +3,7 @@ import { X, Volume2, Sparkles, CheckCircle2, Layers, BookOpenCheck, Music2, Rota
 import { deterministicShuffle } from '../data/phonicsHelpers';
 import {
   playWord,
+  playChallengePrompt,
   playSuccessSfx,
   playGentleTryAgainSfx,
   playFanfareSfx,
@@ -473,7 +474,25 @@ export const ChallengeModal: React.FC<Props> = ({ onClose }) => {
                     </>
                   ) : (
                     <>
-                      <p className="text-sm font-display font-semibold text-[#6E6054]">Tap the word that makes sense!</p>
+                      <div className="flex flex-wrap items-center justify-center gap-2">
+                        <p className="text-sm font-display font-semibold text-[#6E6054]">
+                          Tap the word that makes sense!
+                        </p>
+                        <button
+                          type="button"
+                          disabled={solved}
+                          onClick={() => {
+                            cancelTurn();
+                            void playChallengePrompt(
+                              round.id,
+                              `${round.before} blank ${round.after}`
+                            );
+                          }}
+                          className="wood-btn inline-flex items-center gap-1.5 px-3 py-1 rounded-xl bg-[#EBF3F8] hover:bg-[#DCEAF4] border border-[#C7DCEB] text-[#446D8A] font-display font-bold text-xs cursor-pointer"
+                        >
+                          <Volume2 className="w-3.5 h-3.5" /> Listen
+                        </button>
+                      </div>
                       <p className="font-literacy font-bold text-xl sm:text-3xl text-[#3D322A] leading-relaxed">
                         {round.before}{' '}
                         <span className={`inline-block px-3 py-0.5 rounded-xl border-2 ${

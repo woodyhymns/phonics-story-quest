@@ -230,18 +230,41 @@ export const BlendingTrain: React.FC<Props> = ({ unit, onComplete, onSkip }) => 
           })}
         </div>
 
-        {/* Left-to-Right Swipe-to-Blend Track */}
+        {/* Left-to-Right Swipe-to-Blend Track with Live Warm Fill Trail & Phoneme Detents */}
         <div className="w-full max-w-md flex items-center gap-3 bg-[#FAF5EC] px-4 py-3 rounded-2xl border border-[#EAE0D0]">
           <MoveRight className="w-6 h-6 text-[#D97757] shrink-0" />
-          <input
-            type="range"
-            min={0}
-            max={100}
-            value={sliderVal}
-            onChange={(e) => handleSliderChange(Number(e.target.value))}
-            aria-label="Slide to blend"
-            className="blend-slider w-full cursor-pointer"
-          />
+          <div className="flex-1 flex flex-col gap-1.5">
+            <input
+              type="range"
+              min={0}
+              max={100}
+              value={sliderVal}
+              onChange={(e) => handleSliderChange(Number(e.target.value))}
+              aria-label="Slide to blend"
+              style={{
+                background: `linear-gradient(to right, #E6A93B 0%, #D97757 ${sliderVal}%, #EDE3D3 ${sliderVal}%)`,
+              }}
+              className="blend-slider w-full cursor-pointer"
+            />
+            <div className="flex items-center justify-between px-2" aria-hidden="true">
+              {current.letters.map((_, dIdx) => {
+                const passed = sliderVal >= Math.round(((dIdx + 0.5) / letterCount) * 92);
+                return (
+                  <span
+                    key={dIdx}
+                    className={`w-2 h-2 rounded-full transition-all ${
+                      passed ? 'bg-[#D97757] scale-125' : 'bg-[#D8CBB8]'
+                    }`}
+                  />
+                );
+              })}
+              <span
+                className={`w-2.5 h-2.5 rounded-full transition-all ${
+                  sliderVal >= 92 ? 'bg-[#6B9B7B] scale-125' : 'bg-[#D8CBB8]'
+                }`}
+              />
+            </div>
+          </div>
           <button
             onClick={triggerFullBlend}
             disabled={isBlending}
