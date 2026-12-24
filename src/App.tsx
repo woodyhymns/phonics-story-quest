@@ -537,15 +537,15 @@ export function App() {
             </div>
           </>
         ) : (
-          /* Home Bookshelf Controls — visual stratification: Kid-Primary vs Tools/Grown-Ups */
-          <div className="flex flex-wrap items-center justify-end gap-1.5 sm:gap-2">
+          /* Home Bookshelf Controls — visual stratification: Kid-Primary vs Tools/Grown-Ups (single-row on 1024px!) */
+          <div className="flex flex-wrap items-center justify-end gap-1 sm:gap-1.5">
             {/* Kid-Primary Tier: Reader Profile + Stars + Story Meadow */}
             <button
               onClick={() => {
                 stopCurrentSpeech();
                 setShowProfiles(true);
               }}
-              className="wood-btn bg-[#FFFDF9] hover:bg-[#FAF5EC] text-[#3D322A] font-display font-bold pl-1.5 pr-2.5 py-1 rounded-2xl border border-[#EAE0D0] flex items-center gap-1.5 cursor-pointer text-xs sm:text-sm"
+              className="wood-btn bg-[#FFFDF9] hover:bg-[#FAF5EC] text-[#3D322A] font-display font-bold pl-1.5 pr-2 py-1 rounded-2xl border border-[#EAE0D0] flex items-center gap-1.5 cursor-pointer text-xs sm:text-sm"
               title="Switch Reader Profile"
               aria-label="Reader Profile"
             >
@@ -561,25 +561,25 @@ export function App() {
               )}
             </button>
 
-            <div className="flex items-center gap-1 bg-[#FAF0DC] px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-2xl border border-[#EED9B0]">
+            <div className="flex items-center gap-1 bg-[#FAF0DC] px-2 sm:px-2.5 py-1.5 rounded-2xl border border-[#EED9B0]">
               <Star className="w-4 h-4 text-[#E6A93B] fill-[#E6A93B]" />
               <span className="font-display font-bold text-[#8A611C] text-xs sm:text-sm">{totalStars}</span>
             </div>
 
             <button
               onClick={() => setShowStickers(true)}
-              className="wood-btn bg-[#FBF0F2] hover:bg-[#F5E0E4] text-[#B85A69] font-display font-bold px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-2xl flex items-center gap-1 cursor-pointer text-xs sm:text-sm"
+              className="wood-btn bg-[#FBF0F2] hover:bg-[#F5E0E4] text-[#B85A69] font-display font-bold px-2 sm:px-2.5 py-1.5 rounded-2xl flex items-center gap-1 cursor-pointer text-xs sm:text-sm"
               title="My Story Meadow"
               aria-label="Meadow"
             >
               <Award className="w-4 h-4" />
-              <span className="hidden md:inline">Meadow</span>
+              <span className="hidden xl:inline">Meadow</span>
               <span className="bg-[#D87A88] text-white text-[11px] font-bold px-1.5 py-0.5 rounded-full">
                 {progress.stickers.length}/{UNITS.length}
               </span>
             </button>
 
-            <span aria-hidden="true" className="hidden md:inline-block h-6 w-px bg-[#E6DAC8] mx-0.5" />
+            <span aria-hidden="true" className="hidden md:inline-block h-5 w-px bg-[#E6DAC8] mx-0.5" />
 
             {/* Learning Tools & Grown-Ups Tier (softer parchment tone) */}
             <button
@@ -587,12 +587,12 @@ export function App() {
                 stopCurrentSpeech();
                 setShowChallenge(true);
               }}
-              className="bg-[#F5F0FA] hover:bg-[#EAE1F5] text-[#7D649C] border border-[#E2D6F0] font-display font-bold px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-2xl flex items-center gap-1.5 cursor-pointer text-xs sm:text-sm transition-colors"
+              className="bg-[#F5F0FA] hover:bg-[#EAE1F5] text-[#7D649C] border border-[#E2D6F0] font-display font-bold px-2 sm:px-2.5 py-1.5 rounded-2xl flex items-center gap-1.5 cursor-pointer text-xs sm:text-sm transition-colors"
               title="1st Grade Challenge"
               aria-label="Challenge"
             >
               <Sparkles className="w-4 h-4" />
-              <span className="hidden sm:inline">Challenge</span>
+              <span className="hidden xl:inline">Challenge</span>
             </button>
 
             <button
@@ -600,7 +600,7 @@ export function App() {
                 stopCurrentSpeech();
                 setShowRaz(true);
               }}
-              className="bg-[#EDF6F0] hover:bg-[#DCEEE2] text-[#4C7A5C] border border-[#CDE3D5] font-display font-bold px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-2xl flex items-center gap-1.5 cursor-pointer text-xs sm:text-sm transition-colors"
+              className="bg-[#EDF6F0] hover:bg-[#DCEEE2] text-[#4C7A5C] border border-[#CDE3D5] font-display font-bold px-2 sm:px-2.5 py-1.5 rounded-2xl flex items-center gap-1 cursor-pointer text-xs sm:text-sm transition-colors"
               title="RAZ Companion"
             >
               <BookOpenCheck className="w-4 h-4" />
@@ -612,7 +612,7 @@ export function App() {
                 stopCurrentSpeech();
                 setShowPracticeWords(true);
               }}
-              className="bg-[#FAF5EC] hover:bg-[#F3ECE0] text-[#5C4E43] font-display font-bold px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-2xl border border-[#EAE0D0] flex items-center gap-1.5 cursor-pointer text-xs sm:text-sm transition-colors"
+              className="bg-[#FAF5EC] hover:bg-[#F3ECE0] text-[#5C4E43] font-display font-bold px-2 sm:px-2.5 py-1.5 rounded-2xl border border-[#EAE0D0] flex items-center gap-1 cursor-pointer text-xs sm:text-sm transition-colors"
               title="My Practice Words"
               aria-label="Words"
             >
@@ -630,7 +630,7 @@ export function App() {
                 stopCurrentSpeech();
                 setShowBlendingBoard(true);
               }}
-              className="bg-[#FAF5EC] hover:bg-[#F3ECE0] text-[#5C4E43] border border-[#EAE0D0] font-display font-bold px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-2xl flex items-center gap-1.5 cursor-pointer text-xs sm:text-sm transition-colors"
+              className="bg-[#FAF5EC] hover:bg-[#F3ECE0] text-[#5C4E43] border border-[#EAE0D0] font-display font-bold px-2 sm:px-2.5 py-1.5 rounded-2xl flex items-center gap-1 cursor-pointer text-xs sm:text-sm transition-colors"
               title="Blending Board"
               aria-label="Board"
             >
@@ -643,7 +643,7 @@ export function App() {
                 stopCurrentSpeech();
                 setShowPassport(true);
               }}
-              className="bg-[#FAF5EC] hover:bg-[#F3ECE0] text-[#5C4E43] border border-[#EAE0D0] font-display font-bold px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-2xl flex items-center gap-1.5 cursor-pointer text-xs sm:text-sm transition-colors"
+              className="bg-[#FAF5EC] hover:bg-[#F3ECE0] text-[#5C4E43] border border-[#EAE0D0] font-display font-bold px-2 sm:px-2.5 py-1.5 rounded-2xl flex items-center gap-1 cursor-pointer text-xs sm:text-sm transition-colors"
               title="Reading Passport"
               aria-label="Passport"
             >
@@ -653,7 +653,7 @@ export function App() {
 
             <button
               onClick={() => setShowParentModal(true)}
-              className="bg-[#FAF5EC]/80 hover:bg-[#EFE7D8] text-[#7A6B5E] border border-[#EAE0D0] font-display font-bold px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-2xl flex items-center gap-1.5 text-xs sm:text-sm cursor-pointer transition-colors"
+              className="bg-[#FAF5EC]/80 hover:bg-[#EFE7D8] text-[#7A6B5E] border border-[#EAE0D0] font-display font-bold px-2 sm:px-2.5 py-1.5 rounded-2xl flex items-center gap-1 text-xs sm:text-sm cursor-pointer transition-colors"
               title="Parent Guide"
               aria-label="Guide"
             >
@@ -663,7 +663,7 @@ export function App() {
 
             <button
               onClick={() => setShowFeedback(true)}
-              className="bg-[#FAF5EC]/80 hover:bg-[#EFE7D8] text-[#7A6B5E] border border-[#EAE0D0] font-display font-bold px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-2xl flex items-center gap-1.5 text-xs sm:text-sm cursor-pointer transition-colors"
+              className="bg-[#FAF5EC]/80 hover:bg-[#EFE7D8] text-[#7A6B5E] border border-[#EAE0D0] font-display font-bold px-2 sm:px-2.5 py-1.5 rounded-2xl flex items-center gap-1 text-xs sm:text-sm cursor-pointer transition-colors"
               title="Share Feedback"
               aria-label="Feedback"
             >
@@ -861,7 +861,7 @@ export function App() {
                         <div>
                           <div className="flex items-center justify-between mb-2.5">
                             <span
-                              className={`${accent.badge} text-[#FFFDF9] text-[11px] font-display font-bold px-2.5 py-0.5 rounded-full`}
+                              className={`${accent.badge} text-[#FFFDF9] text-[11px] font-display font-bold px-2.5 py-0.5 rounded-full whitespace-nowrap truncate max-w-[70%]`}
                             >
                               {unit.levelTag} · {unit.focusBadge}
                             </span>

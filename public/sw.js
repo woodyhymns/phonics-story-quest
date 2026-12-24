@@ -1,5 +1,5 @@
 // Offline-first, weak-network-resilient PWA Service Worker for Phonics Story Quest
-const CACHE_NAME = 'phonics-story-quest-v7';
+const CACHE_NAME = 'phonics-story-quest-v8';
 
 self.addEventListener('install', (event) => {
   self.skipWaiting();

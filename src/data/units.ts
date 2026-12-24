@@ -435,7 +435,7 @@ export const UNITS: PhonicsUnit[] = [
     subtitle: 'CCVC Blends Quest',
     storyHook: 'Can Frog reach the big purple plum?',
     talkQuestion: 'If you were a frog at the pond, where would you swim?',
-    focusBadge: 'CCVC Blends',
+    focusBadge: 'Blends',
     levelTag: 'CCVC',
     mascot: 'frog',
     stickerId: 'sticker-frog',
